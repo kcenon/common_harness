@@ -1,3 +1,5 @@
+> **DEPRECATED**: This command has been migrated to Skills format. Use `/code-quality` from `project/.claude/skills/code-quality/SKILL.md` instead. This file is kept for backward compatibility and will be removed in a future release.
+
 # Code Quality Analysis Command
 
 Analyze code quality and provide improvement suggestions.

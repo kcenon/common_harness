@@ -1,3 +1,5 @@
+> **DEPRECATED**: This command has been migrated to Skills format. Use `/git-status` from `project/.claude/skills/git-status/SKILL.md` instead. This file is kept for backward compatibility and will be removed in a future release.
+
 # Git Status Command
 
 Comprehensive git repository status with actionable insights.

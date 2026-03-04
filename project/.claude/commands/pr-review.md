@@ -1,3 +1,5 @@
+> **DEPRECATED**: This command has been migrated to Skills format. Use `/pr-review` from `project/.claude/skills/pr-review/SKILL.md` instead. This file is kept for backward compatibility and will be removed in a future release.
+
 # PR Review Command
 
 Review pull requests with comprehensive analysis.
