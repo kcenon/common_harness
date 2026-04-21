@@ -1,0 +1,26 @@
+---
+alwaysApply: true
+---
+
+# Code and Documentation Language
+
+Prose (comments, documentation, PR/issue bodies, commit descriptions) uses **{{CONTENT_LANGUAGE_POLICY}}**.
+Code identifiers (variables, functions, classes, files) always use **English** due to language syntax requirements.
+
+## Scope
+
+- Variable/function/class/file names → English (language syntax requirement)
+- Comments, error messages, log messages → {{CONTENT_LANGUAGE_POLICY}}
+- README, API docs, architecture docs, PR descriptions, issue templates → {{CONTENT_LANGUAGE_POLICY}}
+- Commit messages → {{CONTENT_LANGUAGE_POLICY}} (see `git-commit-format.md`)
+
+## Relationship with Conversation Language
+
+Claude responds to users in Korean (via `settings.json` `language: "korean"`).
+Prose content remains in {{CONTENT_LANGUAGE_POLICY}} regardless of conversation language.
+
+## Special Cases
+
+- Korean company names in code: romanize (e.g., `class SamsungAPI`)
+- Localization files: keep original strings
+- Korean project override: create `CLAUDE_KO.md` in project root
