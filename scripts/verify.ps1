@@ -49,6 +49,8 @@ if (-not $Tools) {
         if (Test-Path -LiteralPath (Join-Path $ClaudeDir '.install-manifest.json') -PathType Leaf) { $found += 'claude' }
         $codexManifest = Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) '.install-manifest.json'
         if (Test-Path -LiteralPath $codexManifest -PathType Leaf) { $found += 'codex' }
+        $geminiManifest = Join-Path $(if ($env:GEMINI_HOME) { $env:GEMINI_HOME } else { Join-Path $HOME '.gemini' }) '.install-manifest.json'
+        if (Test-Path -LiteralPath $geminiManifest -PathType Leaf) { $found += 'gemini' }
         $Tools = if ($found.Count -gt 0) { $found -join ',' } else { 'claude' }
     }
 }
@@ -58,9 +60,12 @@ try {
     Write-ErrorMessage "-Tools: $_"
     exit 2
 }
-Write-InfoMessage "Tools: $Tools (choose with -Tools claude,codex)"
+Write-InfoMessage "Tools: $Tools (choose with -Tools claude,codex,gemini)"
 if (Test-InstallTool $Tools 'codex') {
     . (Join-Path $PSScriptRoot 'lib' 'codex-target.ps1')
+}
+if (Test-InstallTool $Tools 'gemini') {
+    . (Join-Path $PSScriptRoot 'lib' 'gemini-target.ps1')
 }
 
 # Get-SharedSkillNames, at script scope: the project section uses it too.
@@ -220,7 +225,7 @@ function Write-ToolSummary {
     Write-Host "  ${Label}: $($Result.Ok + $Result.Diff + $Result.Miss) checks, in sync: $($Result.Ok), different: $($Result.Diff), missing: $($Result.Miss)"
 }
 
-# Without claude: the shared tree and the Codex adapter, with their own
+# Without claude: the shared tree and each selected adapter, with their own
 # summary; the checks of the repository and of ~/.claude do not run.
 if (-not (Test-InstallTool $Tools 'claude')) {
     Write-Host ""
@@ -229,21 +234,41 @@ if (-not (Test-InstallTool $Tools 'claude')) {
     Write-Host "======================================================"
     Write-Host ""
     $sharedResult = Test-SharedTree -AnyPolicy
-    Write-Host ""
-    Write-Host "======================================================"
-    Write-InfoMessage "Codex CLI target (source vs $(Get-CodexTargetHome))"
-    Write-Host "======================================================"
-    Write-Host ""
-    $codexResult = Test-CodexTarget -RepoDir $BackupDir
+    $nonClaudeFail = $sharedResult.Diff + $sharedResult.Miss
+    $codexResult = $null
+    $geminiResult = $null
+    if (Test-InstallTool $Tools 'codex') {
+        Write-Host ""
+        Write-Host "======================================================"
+        Write-InfoMessage "Codex CLI target (source vs $(Get-CodexTargetHome))"
+        Write-Host "======================================================"
+        Write-Host ""
+        $codexResult = Test-CodexTarget -RepoDir $BackupDir
+        $nonClaudeFail += $codexResult.Diff + $codexResult.Miss
+    }
+    if (Test-InstallTool $Tools 'gemini') {
+        Write-Host ""
+        Write-Host "======================================================"
+        Write-InfoMessage "Gemini CLI target (source vs $(Get-GeminiTargetHome))"
+        Write-Host "======================================================"
+        Write-Host ""
+        $geminiResult = Test-GeminiTarget -RepoDir $BackupDir
+        $nonClaudeFail += $geminiResult.Diff + $geminiResult.Miss
+    }
     Write-Host ""
     Write-ToolSummary 'Shared tree (~/.agents)' $sharedResult
-    Write-ToolSummary "Codex CLI ($(Get-CodexTargetHome))" $codexResult
-    if (($sharedResult.Diff + $sharedResult.Miss + $codexResult.Diff + $codexResult.Miss) -gt 0) {
+    if ($null -ne $codexResult) {
+        Write-ToolSummary "Codex CLI ($(Get-CodexTargetHome))" $codexResult
+    }
+    if ($null -ne $geminiResult) {
+        Write-ToolSummary "Gemini CLI ($(Get-GeminiTargetHome))" $geminiResult
+    }
+    if ($nonClaudeFail -gt 0) {
         Write-Host ""
-        Write-WarningMessage 'The installed files differ from the source. Reinstall them: ./scripts/install.ps1 -Tools codex'
+        Write-WarningMessage "The installed files differ from the source. Reinstall them: ./scripts/install.ps1 -Tools $Tools"
         exit 1
     }
-    Write-SuccessMessage 'The shared tree and the Codex target match the source.'
+    Write-SuccessMessage "The shared tree and selected target(s) ($Tools) match the source."
     exit 0
 }
 
@@ -912,12 +937,26 @@ if (Test-InstallTool $Tools 'codex') {
     $SYNC_MISS += $codexResult.Miss
 }
 
+# The Gemini CLI target, when the tool selection names it (#1124).
+if (Test-InstallTool $Tools 'gemini') {
+    Write-Host ""
+    Write-InfoMessage "Gemini CLI target 동기화:"
+    $geminiResult = Test-GeminiTarget -RepoDir $BackupDir
+    $SYNC_TOTAL += $geminiResult.Ok + $geminiResult.Diff + $geminiResult.Miss
+    $SYNC_OK += $geminiResult.Ok
+    $SYNC_DIFF += $geminiResult.Diff
+    $SYNC_MISS += $geminiResult.Miss
+}
+
 # Sync summary, then the same per tool (#1083).
 Write-Host ""
 Write-ToolSummary 'Shared tree (~/.agents)' $sharedResult
 Write-ToolSummary 'Claude Code (~/.claude)' $claudeResult
 if (Test-InstallTool $Tools 'codex') {
     Write-ToolSummary "Codex CLI ($(Get-CodexTargetHome))" $codexResult
+}
+if (Test-InstallTool $Tools 'gemini') {
+    Write-ToolSummary "Gemini CLI ($(Get-GeminiTargetHome))" $geminiResult
 }
 Write-Host "  ─────────────────────────────────────────"
 Write-Host "  동기화 검사:   ${SYNC_TOTAL}개"

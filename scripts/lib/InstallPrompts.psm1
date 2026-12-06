@@ -367,24 +367,27 @@ function Set-GitIdentitySeed {
 # INSTALL_CODEX, else from detection.
 
 function ConvertTo-InstallToolList {
-    # Returns the comma list in install order (claude before codex), each tool
+    # Returns the comma list in install order (claude, codex, gemini), each tool
     # once. Throws on a tool with no adapter, or on a list that names none.
     [OutputType([string])]
     param([AllowEmptyString()][string]$List)
     $claude = $false
     $codex = $false
+    $gemini = $false
     foreach ($item in (($List.ToLowerInvariant() -replace '\s', '') -split ',')) {
         switch -CaseSensitive ($item) {
             '' { }
             'claude' { $claude = $true }
             'codex' { $codex = $true }
-            default { throw "unknown tool '$item' (known: claude, codex)" }
+            'gemini' { $gemini = $true }
+            default { throw "unknown tool '$item' (known: claude, codex, gemini)" }
         }
     }
     $out = @()
     if ($claude) { $out += 'claude' }
     if ($codex) { $out += 'codex' }
-    if ($out.Count -eq 0) { throw 'the tool list is empty (known: claude, codex)' }
+    if ($gemini) { $out += 'gemini' }
+    if ($out.Count -eq 0) { throw 'the tool list is empty (known: claude, codex, gemini)' }
     return ($out -join ',')
 }
 
@@ -410,6 +413,11 @@ function Find-InstallTools {
     if ((Get-Command codex -ErrorAction SilentlyContinue) -or
         (Test-Path -LiteralPath (Join-Path $codexHome '.install-manifest.json') -PathType Leaf)) {
         $out += 'codex'
+    }
+    $geminiHome = if ($env:GEMINI_HOME) { $env:GEMINI_HOME } else { Join-Path $HOME '.gemini' }
+    if ((Get-Command gemini -ErrorAction SilentlyContinue) -or
+        (Test-Path -LiteralPath (Join-Path $geminiHome '.install-manifest.json') -PathType Leaf)) {
+        $out += 'gemini'
     }
     if ($out.Count -eq 0) { return 'claude' }
     return ($out -join ',')

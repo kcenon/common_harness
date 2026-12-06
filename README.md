@@ -7,12 +7,12 @@ Status: active · Release: [v1.18.0](https://github.com/kcenon/common_harness/re
 </p>
 
 <p align="center">
-  <strong>Easily share and sync coding-agent settings (Claude Code, Codex) across multiple systems</strong>
+  <strong>Easily share and sync coding-agent settings (Claude Code, Codex, Gemini CLI) across multiple systems</strong>
 </p>
 
 Claude Code documentation moved to `code.claude.com/docs/en/*`; the links here use the new hosts. [COMPATIBILITY.md](COMPATIBILITY.md#settings-field-inventory-and-stability) classifies the stability of each settings field.
 
-The repository serves Claude Code and Codex from one tool-neutral source; see [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md). It was named `claude-config`, and its plugins `claude-config` and `claude-config-lite`, before #1085; [docs/install.md](docs/install.md#repository-rename) says what an existing install changes.
+The repository serves Claude Code, Codex, and Gemini CLI from one tool-neutral source; see [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md). It was named `claude-config`, and its plugins `claude-config` and `claude-config-lite`, before #1085; [docs/install.md](docs/install.md#repository-rename) says what an existing install changes.
 
 ---
 
@@ -104,6 +104,7 @@ From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `
 | Use cases, FAQ, memory sync | [docs/guides/USE_CASES.md](docs/guides/USE_CASES.md) |
 | Hooks reference | [HOOKS.md](HOOKS.md) |
 | Codex CLI guards: install, trust step, config template, command rules, port comparison | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Gemini CLI adapter: install, BeforeTool guards, subagents, settings preservation | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
 | Prerequisites and compatibility | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Installer internals (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | Branch model and release workflow | [docs/branching-strategy.md](docs/branching-strategy.md) |

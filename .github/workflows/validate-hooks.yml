@@ -9,6 +9,7 @@ on:
       - 'tests/**'
       - 'adapters/claude/hooks/**'
       - 'adapters/codex/**'
+      - 'adapters/gemini/**'
       - 'core/guards/**'
       - 'core/rules/**'
       - 'core/skills/**'
@@ -290,6 +291,16 @@ jobs:
         # (-CodexOnly). The Windows job below runs it natively.
         run: pwsh -NoProfile -File tests/scripts/test-install-codex.ps1
 
+      - name: Run Gemini target installer test
+        # #1124: install.sh --tools gemini and verify.sh --tools gemini in a
+        # scratch HOME; ~/.claude, user settings.json and GEMINI.md stay intact.
+        run: bash tests/scripts/test-install-gemini.sh
+
+      - name: Run Gemini target installer test (PowerShell)
+        # #1124: PowerShell counterpart for install.ps1 -Tools gemini and
+        # verify.ps1 -Tools gemini. The Windows job below runs it natively.
+        run: pwsh -NoProfile -File tests/scripts/test-install-gemini.ps1
+
       - name: Run Codex config template and rules grammar test
         # #1078: the config.toml templates parse as TOML with documented keys
         # only, and rules/default.rules is prefix_rule() calls whose examples
@@ -415,6 +426,11 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-codex.ps1
 
+      - name: Run Gemini target installer test on native Windows
+        # #1124: native Windows coverage for install.ps1 -Tools gemini.
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-gemini.ps1
+
       - name: Run Codex command rules test on native Windows
         # #1078: the Windows guards block every command the rules forbid.
         shell: pwsh
@@ -487,7 +503,7 @@ jobs:
             fi
           done < <(git ls-files '*.sh')
           # Strict loop: hook + benchmark scripts held to the stricter warning bar.
-          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh core/guards/*.sh tests/batch_drift_benchmark/*.sh; do
+          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh adapters/gemini/hooks/*.sh core/guards/*.sh tests/batch_drift_benchmark/*.sh; do
             echo "Checking (warning) $script..."
             if ! shellcheck -S warning -e SC2086 "$script"; then
               failed=1

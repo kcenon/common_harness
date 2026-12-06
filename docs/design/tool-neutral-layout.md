@@ -156,7 +156,7 @@ Source links to GitHub name the `main` branch as it was on the read date. They a
 
 ### Gemini CLI
 
-No Gemini CLI adapter is built in this epic. These facts shape the shared tree so that one can be added.
+No Gemini CLI adapter was built in epic #1074; these facts shaped the shared tree so that one could be added. [#1124](https://github.com/kcenon/common_harness/issues/1124) adds `adapters/gemini/` (`docs/guides/GEMINI.md`); for the consumer successor Antigravity CLI (`agy`), see [antigravity-adapter.md](antigravity-adapter.md).
 
 | ID | Fact | Source | Read | Mark |
 |---|---|---|---|---|

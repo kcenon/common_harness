@@ -10,62 +10,63 @@ documents:
     description: ""
     category: root
     scope: root
-    size: 194983
+    size: 196068
     tags: []
     sections:
       - {h: "Changelog", l: 1, e: 7}
       - {h: "Unreleased", l: 8, e: 9}
-      - {h: "Changed", l: 10, e: 13}
-      - {h: "Fixed", l: 14, e: 17}
-      - {h: "1.18.0 - 2026-12-05", l: 18, e: 24}
-      - {h: "Added", l: 25, e: 46}
-      - {h: "Changed", l: 47, e: 78}
-      - {h: "Removed", l: 79, e: 82}
-      - {h: "Fixed", l: 83, e: 108}
-      - {h: "1.17.0 - 2026-11-17", l: 109, e: 115}
-      - {h: "Added", l: 116, e: 122}
-      - {h: "Changed", l: 123, e: 135}
-      - {h: "Removed", l: 136, e: 139}
-      - {h: "Fixed", l: 140, e: 157}
-      - {h: "1.16.0 - 2026-10-30", l: 158, e: 178}
-      - {h: "Removed", l: 179, e: 212}
-      - {h: "Changed", l: 213, e: 251}
-      - {h: "Fixed", l: 252, e: 313}
-      - {h: "1.15.0 - 2026-10-23", l: 314, e: 315}
-      - {h: "Added", l: 316, e: 327}
-      - {h: "Changed", l: 328, e: 358}
-      - {h: "Fixed", l: 359, e: 365}
-      - {h: "1.14.0 - 2026-09-29", l: 366, e: 367}
-      - {h: "Added", l: 368, e: 376}
-      - {h: "Changed", l: 377, e: 399}
-      - {h: "Removed", l: 400, e: 431}
-      - {h: "Fixed", l: 432, e: 473}
-      - {h: "Security", l: 474, e: 510}
-      - {h: "1.13.0 - 2026-09-13", l: 511, e: 512}
-      - {h: "Added", l: 513, e: 698}
-      - {h: "Changed", l: 699, e: 751}
-      - {h: "Fixed", l: 752, e: 885}
-      - {h: "Security", l: 886, e: 904}
-      - {h: "Known limitation", l: 905, e: 912}
-      - {h: "1.12.0 - 2026-08-01", l: 913, e: 914}
-      - {h: "Added", l: 915, e: 1046}
-      - {h: "Fixed", l: 1047, e: 1289}
-      - {h: "1.11.0 - 2026-07-03", l: 1290, e: 1291}
-      - {h: "Fixed", l: 1292, e: 1305}
-      - {h: "Security", l: 1306, e: 1383}
-      - {h: "Added", l: 1384, e: 1412}
-      - {h: "Changed", l: 1413, e: 1459}
-      - {h: "1.10.0 - 2026-04-20", l: 1460, e: 1468}
-      - {h: "1.9.0 - 2026-04-13", l: 1469, e: 1478}
-      - {h: "1.8.0 - 2026-04-13", l: 1479, e: 1484}
-      - {h: "1.7.0 - 2026-04-06", l: 1485, e: 1499}
-      - {h: "1.6.0 - 2026-04-03", l: 1500, e: 1512}
-      - {h: "1.5.0 - 2026-03-21", l: 1513, e: 1531}
-      - {h: "1.4.0 - 2026-01-22", l: 1532, e: 1537}
-      - {h: "1.3.0 - 2026-01-15", l: 1538, e: 1546}
-      - {h: "1.2.0 - 2026-01-15", l: 1547, e: 1555}
-      - {h: "1.1.0 - 2025-01-15", l: 1556, e: 1566}
-      - {h: "1.0.0 - 2025-12-03", l: 1567, e: 1573}
+      - {h: "Added", l: 10, e: 13}
+      - {h: "Changed", l: 14, e: 17}
+      - {h: "Fixed", l: 18, e: 21}
+      - {h: "1.18.0 - 2026-12-05", l: 22, e: 28}
+      - {h: "Added", l: 29, e: 50}
+      - {h: "Changed", l: 51, e: 82}
+      - {h: "Removed", l: 83, e: 86}
+      - {h: "Fixed", l: 87, e: 112}
+      - {h: "1.17.0 - 2026-11-17", l: 113, e: 119}
+      - {h: "Added", l: 120, e: 126}
+      - {h: "Changed", l: 127, e: 139}
+      - {h: "Removed", l: 140, e: 143}
+      - {h: "Fixed", l: 144, e: 161}
+      - {h: "1.16.0 - 2026-10-30", l: 162, e: 182}
+      - {h: "Removed", l: 183, e: 216}
+      - {h: "Changed", l: 217, e: 255}
+      - {h: "Fixed", l: 256, e: 317}
+      - {h: "1.15.0 - 2026-10-23", l: 318, e: 319}
+      - {h: "Added", l: 320, e: 331}
+      - {h: "Changed", l: 332, e: 362}
+      - {h: "Fixed", l: 363, e: 369}
+      - {h: "1.14.0 - 2026-09-29", l: 370, e: 371}
+      - {h: "Added", l: 372, e: 380}
+      - {h: "Changed", l: 381, e: 403}
+      - {h: "Removed", l: 404, e: 435}
+      - {h: "Fixed", l: 436, e: 477}
+      - {h: "Security", l: 478, e: 514}
+      - {h: "1.13.0 - 2026-09-13", l: 515, e: 516}
+      - {h: "Added", l: 517, e: 702}
+      - {h: "Changed", l: 703, e: 755}
+      - {h: "Fixed", l: 756, e: 889}
+      - {h: "Security", l: 890, e: 908}
+      - {h: "Known limitation", l: 909, e: 916}
+      - {h: "1.12.0 - 2026-08-01", l: 917, e: 918}
+      - {h: "Added", l: 919, e: 1050}
+      - {h: "Fixed", l: 1051, e: 1293}
+      - {h: "1.11.0 - 2026-07-03", l: 1294, e: 1295}
+      - {h: "Fixed", l: 1296, e: 1309}
+      - {h: "Security", l: 1310, e: 1387}
+      - {h: "Added", l: 1388, e: 1416}
+      - {h: "Changed", l: 1417, e: 1463}
+      - {h: "1.10.0 - 2026-04-20", l: 1464, e: 1472}
+      - {h: "1.9.0 - 2026-04-13", l: 1473, e: 1482}
+      - {h: "1.8.0 - 2026-04-13", l: 1483, e: 1488}
+      - {h: "1.7.0 - 2026-04-06", l: 1489, e: 1503}
+      - {h: "1.6.0 - 2026-04-03", l: 1504, e: 1516}
+      - {h: "1.5.0 - 2026-03-21", l: 1517, e: 1535}
+      - {h: "1.4.0 - 2026-01-22", l: 1536, e: 1541}
+      - {h: "1.3.0 - 2026-01-15", l: 1542, e: 1550}
+      - {h: "1.2.0 - 2026-01-15", l: 1551, e: 1559}
+      - {h: "1.1.0 - 2025-01-15", l: 1560, e: 1570}
+      - {h: "1.0.0 - 2025-12-03", l: 1571, e: 1577}
   - path: "COMPATIBILITY.md"
     title: "Compatibility Guide"
     description: ""
@@ -220,37 +221,37 @@ documents:
     description: ""
     category: root
     scope: root
-    size: 10705
+    size: 10863
     tags: [config,readme]
     sections:
       - {h: "Common Harness: 범용 에이전트 설정", l: 1, e: 18}
       - {h: "빠른 시작", l: 19, e: 46}
       - {h: "설치하면 무엇이 달라지나요", l: 47, e: 70}
       - {h: "설치", l: 71, e: 96}
-      - {h: "문서", l: 97, e: 117}
-      - {h: "버전 관리", l: 118, e: 133}
-      - {h: "기여", l: 134, e: 143}
-      - {h: "Related Projects", l: 144, e: 145}
-      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 146, e: 154}
-      - {h: "License", l: 155, e: 159}
+      - {h: "문서", l: 97, e: 118}
+      - {h: "버전 관리", l: 119, e: 134}
+      - {h: "기여", l: 135, e: 144}
+      - {h: "Related Projects", l: 145, e: 146}
+      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 147, e: 155}
+      - {h: "License", l: 156, e: 160}
   - path: "README.md"
     title: "Common Harness: General-Purpose Agent Configuration"
     description: ""
     category: root
     scope: root
-    size: 9792
+    size: 9951
     tags: [config,readme]
     sections:
       - {h: "Common Harness: General-Purpose Agent Configuration", l: 1, e: 18}
       - {h: "Quick Start", l: 19, e: 46}
       - {h: "What You Get", l: 47, e: 70}
       - {h: "Installation", l: 71, e: 96}
-      - {h: "Documentation", l: 97, e: 117}
-      - {h: "Versioning", l: 118, e: 133}
-      - {h: "Contributing", l: 134, e: 143}
-      - {h: "Related Projects", l: 144, e: 145}
-      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 146, e: 154}
-      - {h: "License", l: 155, e: 159}
+      - {h: "Documentation", l: 97, e: 118}
+      - {h: "Versioning", l: 119, e: 134}
+      - {h: "Contributing", l: 135, e: 144}
+      - {h: "Related Projects", l: 145, e: 146}
+      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 147, e: 155}
+      - {h: "License", l: 156, e: 160}
   - path: "THIRD_PARTY_NOTICES.md"
     title: "Third-Party Notices"
     description: ""

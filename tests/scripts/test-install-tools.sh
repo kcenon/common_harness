@@ -108,7 +108,7 @@ echo "=== Tool list and detection (install-prompts.sh) ==="
     # order, or twice.
     [ "$(normalize_install_tools ' Codex,claude,codex')" = "claude,codex" ] && echo ok1
     # Defect: a misspelt tool installs nothing and says nothing.
-    normalize_install_tools "claude,gemini" > /dev/null 2>&1 || echo ok2
+    normalize_install_tools "claude,unknown-tool" > /dev/null 2>&1 || echo ok2
     normalize_install_tools "," > /dev/null 2>&1 || echo ok3
     # Defect: the default is not "the tools found", or not Claude Code when
     # none is found.
@@ -259,7 +259,7 @@ check "~/.codex is untouched" "digest '$HE/.codex' | cmp -s - '$WORK/codex-e'"
 run_verify "$HE"
 check "verify (tools found: codex) still passes" "[ '$VRC' = 0 ] && grep -q 'Tools: codex' '$OUT'"
 # Defect: an unknown tool name removes something.
-run_install "$HE" --uninstall gemini
+run_install "$HE" --uninstall unknown-tool
 check "--uninstall of an unknown tool fails and removes nothing" \
     "[ '$RC' != 0 ] && digest '$HE/.codex' | cmp -s - '$WORK/codex-e'"
 
