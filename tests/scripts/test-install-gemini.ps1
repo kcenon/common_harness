@@ -69,6 +69,7 @@ try {
 
     $v = Invoke-RepoScript $h 'verify.ps1' @('-Tools', 'gemini')
     Check ($v.Code -eq 0) 'verify.ps1 -Tools gemini passes a fresh install'
+    if ($v.Code -ne 0) { Write-Host $v.Out }
 
     Add-Content -LiteralPath (Join-Path $gemini 'hooks' 'guards' 'merge-gate-guard.ps1') -Value '# local edit'
     $v2 = Invoke-RepoScript $h 'verify.ps1' @('-Tools', 'gemini')

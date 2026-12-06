@@ -275,7 +275,7 @@ function Test-GeminiTarget {
         }
     }
 
-    return [pscustomobject]$counts
+    return $counts
 }
 
 function Uninstall-GeminiTarget {
