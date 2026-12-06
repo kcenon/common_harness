@@ -1,5 +1,5 @@
 ---
-status: Proposed
+status: Draft
 audience: maintainer
 last_reviewed: 2026-12-06
 supersedes: []

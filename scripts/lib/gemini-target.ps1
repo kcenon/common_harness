@@ -64,31 +64,31 @@ function Set-GeminiTargetOwnedFile {
         [Parameter(Mandatory)][string]$Aside
     )
     $dest = Join-Path $GeminiHome $Name
-    $newSha = Get-ManifestFileHash $NewFile
+    $newSha = Get-FileSha256 -Path $NewFile
     if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) {
         Copy-Item -LiteralPath $NewFile -Destination $dest -Force
-        Set-ManifestEntry -Key $Name -Hash $newSha
-        Add-ManifestManagedKey $Name
+        Write-ManifestEntry -Key $Name -Sha $newSha
+        Add-ManifestManagedKey -Key $Name
         return 'new'
     }
-    $destSha = Get-ManifestFileHash $dest
-    $stored = Get-ManifestEntry -Key $Name
+    $destSha = Get-FileSha256 -Path $dest
+    $stored = Read-ManifestEntry -Key $Name
     if ($destSha -eq $newSha) {
-        if ($stored -ne $newSha) { Set-ManifestEntry -Key $Name -Hash $newSha }
-        Add-ManifestManagedKey $Name
+        if ($stored -ne $newSha) { Write-ManifestEntry -Key $Name -Sha $newSha }
+        Add-ManifestManagedKey -Key $Name
         return 'current'
     }
     if ($stored -and $destSha -eq $stored) {
         Copy-Item -LiteralPath $NewFile -Destination $dest -Force
-        Set-ManifestEntry -Key $Name -Hash $newSha
-        Add-ManifestManagedKey $Name
+        Write-ManifestEntry -Key $Name -Sha $newSha
+        Add-ManifestManagedKey -Key $Name
         return 'updated'
     }
-    if ($stored) { Add-ManifestManagedKey $Name }
+    if ($stored) { Add-ManifestManagedKey -Key $Name }
     $asideDest = Join-Path $GeminiHome $Aside
     Copy-Item -LiteralPath $NewFile -Destination $asideDest -Force
-    Set-ManifestEntry -Key $Aside -Hash $newSha
-    Add-ManifestManagedKey $Aside
+    Write-ManifestEntry -Key $Aside -Sha $newSha
+    Add-ManifestManagedKey -Key $Aside
     return 'aside'
 }
 
@@ -101,7 +101,7 @@ function Install-GeminiTargetGeminiMd {
     . (Join-Path $RepoDir 'scripts' 'lib' 'shared-instructions.ps1')
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "gemini-md-$([guid]::NewGuid()).md"
     try {
-        Render-SharedInstructions -RepoDir $RepoDir -Scope 'global' -OutFile $tmp -ContentLanguage $ContentLanguage
+        Invoke-SharedInstructionsRender -RepoDir $RepoDir -Scope global -Destination $tmp -ContentLanguage $ContentLanguage
         $size = (Get-Item -LiteralPath $tmp).Length
         $placed = Set-GeminiTargetOwnedFile -NewFile $tmp -GeminiHome $GeminiHome -Name 'GEMINI.md' -Aside $script:GeminiTargetMdAside
         return [pscustomobject]@{ Placed = $placed; Size = $size }
@@ -253,7 +253,7 @@ function Test-GeminiTarget {
         $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "gemini-verify-$([guid]::NewGuid()).md"
         try {
             foreach ($policy in (Get-AllPolicyValues)) {
-                Render-SharedInstructions -RepoDir $RepoDir -Scope 'global' -OutFile $tmp -ContentLanguage $policy
+                Invoke-SharedInstructionsRender -RepoDir $RepoDir -Scope global -Destination $tmp -ContentLanguage $policy
                 $expected = ([System.IO.File]::ReadAllText($tmp)).Replace("`r`n", "`n")
                 if ($actual -ceq $expected) {
                     $matchedPolicy = $policy
@@ -289,7 +289,7 @@ function Uninstall-GeminiTarget {
     $prevManifest = $env:MANIFEST_PATH
     $env:MANIFEST_PATH = $manifestPath
     try {
-        Remove-ManifestTracked -Root $geminiHome
+        $null = Invoke-ManifestRemoveTracked -Root $geminiHome
     } finally {
         $env:MANIFEST_PATH = $prevManifest
     }
