@@ -805,13 +805,21 @@ resolve_bootstrap_tools() {
     if install_tools_has "$INSTALL_TOOLS" codex && ! command -v jq > /dev/null 2>&1; then
         if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
             warning "Codex CLI was found, but jq is missing, which its hook entry needs: the Codex adapter is skipped."
-            INSTALL_TOOLS="$(normalize_install_tools "${INSTALL_TOOLS%codex}")" || INSTALL_TOOLS=claude
+            INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)codex(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
         else
             error "Codex target: jq is required by the hook entry and was not found; install jq and run again."
         fi
     fi
+    if install_tools_has "$INSTALL_TOOLS" gemini && ! command -v jq > /dev/null 2>&1; then
+        if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
+            warning "Gemini CLI was found, but jq is missing, which its hook entry needs: the Gemini adapter is skipped."
+            INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)gemini(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
+        else
+            error "Gemini target: jq is required by the hook entry and was not found; install jq and run again."
+        fi
+    fi
     if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-        info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex)"
+        info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
     else
         info "Tools: $INSTALL_TOOLS"
     fi
@@ -838,6 +846,27 @@ install_bootstrap_codex() {
     install_codex_target "$INSTALL_DIR" || error "Codex target install failed. See the message above."
 }
 
+# install_bootstrap_gemini: the shared tree, unless the global install wrote it
+# in this run, and the Gemini CLI adapter (scripts/lib/gemini-target.sh).
+install_bootstrap_gemini() {
+    info "Gemini CLI adapter 설치 중..."
+    if ! type manifest_copy_file >/dev/null 2>&1; then
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/install-manifest.sh"
+    fi
+    if [ "${BOOTSTRAP_SHARED_INSTALLED:-0}" != "1" ]; then
+        [ -n "${CONTENT_LANGUAGE:-}" ] || CONTENT_LANGUAGE="$(read_settings_content_language "$HOME/.claude/settings.json")"
+        CONTENT_LANGUAGE="${CONTENT_LANGUAGE:-english}"
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/lib/shared-instructions.sh"
+        install_shared_instructions "$INSTALL_DIR" || error "~/.agents could not be installed."
+        BOOTSTRAP_SHARED_INSTALLED=1
+    fi
+    # shellcheck disable=SC1091
+    source "$INSTALL_DIR/scripts/lib/gemini-target.sh"
+    install_gemini_target "$INSTALL_DIR" || error "Gemini target install failed. See the message above."
+}
+
 # 메인 실행
 main() {
     check_dependencies
@@ -847,11 +876,16 @@ main() {
     clone_repository
     resolve_bootstrap_tools
     if ! install_tools_has "$INSTALL_TOOLS" claude; then
-        # Codex alone: no Claude Code CLI check, no install type, no ~/.claude.
-        install_bootstrap_codex
+        # Non-Claude tools only: no Claude Code CLI check, no install type, no ~/.claude.
+        if install_tools_has "$INSTALL_TOOLS" codex; then
+            install_bootstrap_codex
+        fi
+        if install_tools_has "$INSTALL_TOOLS" gemini; then
+            install_bootstrap_gemini
+        fi
         echo ""
-        success "설치 완료! (shared tree: ~/.agents, Codex CLI: ${CODEX_HOME:-$HOME/.codex})"
-        info "확인: cd $INSTALL_DIR && ./scripts/verify.sh --tools codex"
+        success "설치 완료! (shared tree: ~/.agents, tools: $INSTALL_TOOLS)"
+        info "확인: cd $INSTALL_DIR && ./scripts/verify.sh --tools $INSTALL_TOOLS"
         return 0
     fi
     ensure_claude_cli
@@ -881,6 +915,9 @@ main() {
     if install_tools_has "$INSTALL_TOOLS" codex && [ "$INSTALL_TYPE" != "4" ]; then
         install_bootstrap_codex
     fi
+    if install_tools_has "$INSTALL_TOOLS" gemini && [ "$INSTALL_TYPE" != "4" ]; then
+        install_bootstrap_gemini
+    fi
 
     echo ""
     echo "======================================================"
@@ -894,6 +931,9 @@ main() {
     [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ] && echo "  📂 프로젝트 설정: $PROJECT_DIR"
     if install_tools_has "$INSTALL_TOOLS" codex && [ "$INSTALL_TYPE" != "4" ]; then
         echo "  📂 Codex CLI: ${CODEX_HOME:-$HOME/.codex} (shared tree: ~/.agents)"
+    fi
+    if install_tools_has "$INSTALL_TOOLS" gemini && [ "$INSTALL_TYPE" != "4" ]; then
+        echo "  📂 Gemini CLI: ${GEMINI_HOME:-$HOME/.gemini} (shared tree: ~/.agents)"
     fi
 
     echo ""

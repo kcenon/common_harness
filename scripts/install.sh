@@ -869,11 +869,16 @@ if [ -n "${UNINSTALL_TOOL:-}" ]; then
     source "$BACKUP_DIR/scripts/install-manifest.sh"
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/lib/codex-target.sh"
+    # shellcheck disable=SC1091
+    source "$BACKUP_DIR/scripts/lib/gemini-target.sh"
     if install_tools_has "$_uninstall_list" claude; then
         uninstall_claude_global || error "Claude Code uninstall failed. See the message above."
     fi
     if install_tools_has "$_uninstall_list" codex; then
         uninstall_codex_target || error "Codex CLI uninstall failed. See the message above."
+    fi
+    if install_tools_has "$_uninstall_list" gemini; then
+        uninstall_gemini_target || error "Gemini CLI uninstall failed. See the message above."
     fi
     echo ""
     success "Uninstalled: $_uninstall_list. ~/.agents/ was left in place."
@@ -888,13 +893,22 @@ if install_tools_has "$INSTALL_TOOLS" codex && ! command -v jq > /dev/null 2>&1;
     # skipped, so an unattended install that worked before still does.
     if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
         warning "Codex CLI was found, but jq is missing, which its hook entry needs: the Codex adapter is skipped. Install jq and run again with --tools claude,codex."
-        INSTALL_TOOLS="$(normalize_install_tools "${INSTALL_TOOLS%codex}")" || INSTALL_TOOLS=claude
+        INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)codex(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
     else
         error "Codex target: jq is required by the hook entry and was not found; install jq and run again. Nothing was written."
     fi
 fi
+if install_tools_has "$INSTALL_TOOLS" gemini && ! command -v jq > /dev/null 2>&1; then
+    # The Gemini entry blocks every run_shell_command call without jq.
+    if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
+        warning "Gemini CLI was found, but jq is missing, which its hook entry needs: the Gemini adapter is skipped. Install jq and run again with --tools claude,gemini."
+        INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)gemini(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
+    else
+        error "Gemini target: jq is required by the hook entry and was not found; install jq and run again. Nothing was written."
+    fi
+fi
 if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-    info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex)"
+    info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
 else
     info "Tools: $INSTALL_TOOLS"
 fi
@@ -902,6 +916,10 @@ SHARED_TREE_INSTALLED=0
 if install_tools_has "$INSTALL_TOOLS" codex; then
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/lib/codex-target.sh"
+fi
+if install_tools_has "$INSTALL_TOOLS" gemini; then
+    # shellcheck disable=SC1091
+    source "$BACKUP_DIR/scripts/lib/gemini-target.sh"
 fi
 
 # Guard ask mode (#1094): --guard-ask-mode or INSTALL_GUARD_ASK_MODE. Unset
@@ -911,23 +929,26 @@ case "${INSTALL_GUARD_ASK_MODE:-}" in
     *) error "INSTALL_GUARD_ASK_MODE must be ask, resolve or auto, not '${INSTALL_GUARD_ASK_MODE}'" ;;
 esac
 if ! install_tools_has "$INSTALL_TOOLS" claude; then
-    # Codex alone: the shared tree and the Codex adapter. Nothing under
-    # ~/.claude is written, and the Claude Code CLI check and the language
-    # prompts do not run. The content-language policy is CONTENT_LANGUAGE,
-    # else the one an earlier Claude Code install recorded, else english, so
-    # that this run does not re-render the file ~/.claude/CLAUDE.md imports.
+    # Non-Claude tools only (codex and/or gemini): the shared tree and each
+    # selected adapter. Nothing under ~/.claude is written, and the Claude Code
+    # CLI check and the language prompts do not run.
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/install-manifest.sh"
     [ -n "${CONTENT_LANGUAGE:-}" ] || CONTENT_LANGUAGE="$(read_settings_content_language "$HOME/.claude/settings.json")"
     CONTENT_LANGUAGE="${CONTENT_LANGUAGE:-english}"
     echo ""
-    info "Installing the shared tree ($HOME/.agents) and the Codex CLI adapter ($(codex_target_home))"
+    info "Installing the shared tree ($HOME/.agents) and selected adapter(s): $INSTALL_TOOLS"
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/lib/shared-instructions.sh"
     install_shared_instructions "$BACKUP_DIR" || error "~/.agents could not be installed."
-    install_codex_target "$BACKUP_DIR" || error "Codex target install failed. See the message above."
+    if install_tools_has "$INSTALL_TOOLS" codex; then
+        install_codex_target "$BACKUP_DIR" || error "Codex target install failed. See the message above."
+    fi
+    if install_tools_has "$INSTALL_TOOLS" gemini; then
+        install_gemini_target "$BACKUP_DIR" || error "Gemini target install failed. See the message above."
+    fi
     echo ""
-    success "Codex target installed. Check it with: ./scripts/verify.sh --tools codex"
+    success "Target(s) installed ($INSTALL_TOOLS). Check with: ./scripts/verify.sh --tools $INSTALL_TOOLS"
     exit 0
 fi
 
@@ -1424,6 +1445,25 @@ if install_tools_has "$INSTALL_TOOLS" codex; then
     install_codex_target "$BACKUP_DIR" || error "Codex target install failed. See the message above."
 fi
 
+# Gemini CLI adapter (#1124), when the tool selection names it.
+if install_tools_has "$INSTALL_TOOLS" gemini; then
+    echo ""
+    echo "======================================================"
+    info "Gemini CLI adapter ($(gemini_target_home))"
+    echo "======================================================"
+    if ! type manifest_copy_file >/dev/null 2>&1; then
+        # shellcheck disable=SC1091
+        source "$BACKUP_DIR/scripts/install-manifest.sh"
+    fi
+    if [ "$SHARED_TREE_INSTALLED" != "1" ]; then
+        # shellcheck disable=SC1091
+        source "$BACKUP_DIR/scripts/lib/shared-instructions.sh"
+        install_shared_instructions "$BACKUP_DIR" || error "~/.agents could not be installed."
+        SHARED_TREE_INSTALLED=1
+    fi
+    install_gemini_target "$BACKUP_DIR" || error "Gemini target install failed. See the message above."
+fi
+
 # 설치 완료 요약
 echo ""
 echo "======================================================"
@@ -1478,6 +1518,12 @@ if install_tools_has "$INSTALL_TOOLS" codex; then
     echo "  📂 Codex CLI:"
     echo "    - ~/.agents/ (shared tree)"
     echo "    - $(codex_target_home)/ (hooks/, agents/, hooks.json, AGENTS.md)"
+fi
+
+if install_tools_has "$INSTALL_TOOLS" gemini; then
+    echo "  📂 Gemini CLI:"
+    echo "    - ~/.agents/ (shared tree)"
+    echo "    - $(gemini_target_home)/ (hooks/, agents/, settings.json, GEMINI.md)"
 fi
 
 echo ""

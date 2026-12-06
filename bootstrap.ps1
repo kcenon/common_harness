@@ -808,7 +808,7 @@ function Resolve-BootstrapTools {
         Write-Fail "$_"
     }
     if ($choice.Source -eq 'detected') {
-        Write-Info "Tools: $($choice.Tools) (found on this machine; choose with `$env:INSTALL_TOOLS = 'claude,codex')"
+        Write-Info "Tools: $($choice.Tools) (found on this machine; choose with `$env:INSTALL_TOOLS = 'claude,codex,gemini')"
     } else {
         Write-Info "Tools: $($choice.Tools)"
     }
@@ -833,6 +833,24 @@ function Install-BootstrapCodex {
     Install-CodexTarget -RepoDir $InstallDir -ContentLanguage $language
 }
 
+# The shared tree, unless the global install wrote it in this run, and the
+# Gemini CLI adapter (scripts/lib/gemini-target.ps1).
+function Install-BootstrapGemini {
+    Write-Info "Gemini CLI adapter 설치 중..."
+    . (Join-Path $InstallDir 'scripts' 'install-manifest.ps1')
+    . (Join-Path $InstallDir 'scripts' 'lib' 'shared-instructions.ps1')
+    . (Join-Path $InstallDir 'scripts' 'lib' 'gemini-target.ps1')
+    $language = $script:contentLanguage
+    if (-not $language) { $language = $env:CONTENT_LANGUAGE }
+    if (-not $language) { $language = Read-SettingsContentLanguage -Path (Join-Path $ClaudeDir 'settings.json') }
+    if (-not $language) { $language = 'english' }
+    if (-not $script:BootstrapSharedInstalled) {
+        Install-SharedInstructions -RepoDir $InstallDir -ContentLanguage $language
+        $script:BootstrapSharedInstalled = $true
+    }
+    Install-GeminiTarget -RepoDir $InstallDir -ContentLanguage $language
+}
+
 # ── Main ─────────────────────────────────────────────────────
 
 function Invoke-Main {
@@ -843,11 +861,12 @@ function Invoke-Main {
     Invoke-CloneRepository
     $tools = Resolve-BootstrapTools
     if (-not (Test-InstallTool $tools 'claude')) {
-        # Codex alone: no Claude Code CLI check, no install type, no ~/.claude.
-        Install-BootstrapCodex
+        # Non-Claude tools only: no Claude Code CLI check, no install type, no ~/.claude.
+        if (Test-InstallTool $tools 'codex') { Install-BootstrapCodex }
+        if (Test-InstallTool $tools 'gemini') { Install-BootstrapGemini }
         Write-Host ""
-        Write-Ok "설치 완료! (shared tree: ~/.agents, Codex CLI: $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }))"
-        Write-Info "확인: cd $InstallDir; ./scripts/verify.ps1 -Tools codex"
+        Write-Ok "설치 완료! (shared tree: ~/.agents, tools: $tools)"
+        Write-Info "확인: cd $InstallDir; ./scripts/verify.ps1 -Tools $tools"
         return
     }
     Confirm-ClaudeCli
@@ -877,6 +896,9 @@ function Invoke-Main {
     }
     if ((Test-InstallTool $tools 'codex') -and $installType -ne '4') {
         Install-BootstrapCodex
+    }
+    if ((Test-InstallTool $tools 'gemini') -and $installType -ne '4') {
+        Install-BootstrapGemini
     }
 
     Write-Host ""

@@ -173,23 +173,37 @@ HAVE_JQ=0
 command -v jq > /dev/null 2>&1 && HAVE_JQ=1
 if install_tools_has "$INSTALL_TOOLS" codex && [ "$HAVE_JQ" = 0 ]; then
     if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-        INSTALL_TOOLS="$(normalize_install_tools "${INSTALL_TOOLS%codex}")" || INSTALL_TOOLS=claude
+        INSTALL_TOOLS="$(printf '%s\n' "$INSTALL_TOOLS" | tr ',' '\n' | grep -vx codex | paste -sd, -)"
+        INSTALL_TOOLS="$(normalize_install_tools "$INSTALL_TOOLS" 2> /dev/null)" || INSTALL_TOOLS=claude
     else
         die "Codex CLI: jq is required by its hook entry and was not found; install jq and run again. Nothing was changed."
+    fi
+fi
+if install_tools_has "$INSTALL_TOOLS" gemini && [ "$HAVE_JQ" = 0 ]; then
+    if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
+        INSTALL_TOOLS="$(printf '%s\n' "$INSTALL_TOOLS" | tr ',' '\n' | grep -vx gemini | paste -sd, -)"
+        INSTALL_TOOLS="$(normalize_install_tools "$INSTALL_TOOLS" 2> /dev/null)" || INSTALL_TOOLS=claude
+    else
+        die "Gemini CLI: jq is required by its hook entry and was not found; install jq and run again. Nothing was changed."
     fi
 fi
 
 CLAUDE_ROOT="$HOME/.claude"
 CODEX_ROOT="${CODEX_HOME:-$HOME/.codex}"
+GEMINI_ROOT="${GEMINI_HOME:-$HOME/.gemini}"
 AGENTS_ROOT="$HOME/.agents"
 if [ "$HAVE_JQ" = 0 ] && [ -f "$CODEX_ROOT/.install-manifest.json" ]; then
     die "Codex CLI is installed in $CODEX_ROOT, and jq, which the installer needs for it, was not found; install jq and run again. Nothing was changed."
+fi
+if [ "$HAVE_JQ" = 0 ] && [ -f "$GEMINI_ROOT/.install-manifest.json" ]; then
+    die "Gemini CLI is installed in $GEMINI_ROOT, and jq, which the installer needs for it, was not found; install jq and run again. Nothing was changed."
 fi
 
 target_root() {
     case "$1" in
         claude) printf '%s\n' "$CLAUDE_ROOT" ;;
         codex) printf '%s\n' "$CODEX_ROOT" ;;
+        gemini) printf '%s\n' "$GEMINI_ROOT" ;;
         agents) printf '%s\n' "$AGENTS_ROOT" ;;
     esac
 }
@@ -198,6 +212,7 @@ target_label() {
     case "$1" in
         claude) echo "Claude Code" ;;
         codex) echo "Codex CLI" ;;
+        gemini) echo "Gemini CLI" ;;
         agents) echo "Shared tree" ;;
     esac
 }
@@ -208,14 +223,14 @@ trap 'rm -rf "$WORK"' EXIT
 # probe_path_set: runs install.sh into a scratch HOME; see the header.
 probe_path_set() {
     local probe="$WORK/probe" tools=claude
-    [ "$HAVE_JQ" = 0 ] || tools="claude,codex"
+    [ "$HAVE_JQ" = 0 ] || tools="claude,codex,gemini"
     mkdir -p "$probe/home" "$probe/bin"
     printf '#!/bin/sh\necho "claude (clean-install path probe)"\n' > "$probe/bin/claude"
     chmod +x "$probe/bin/claude"
     echo "Finding the paths the installer writes (a test install into a scratch HOME)..."
     if ! env -u CLAUDE_MEMORY_REPO_URL -u INSTALL_TOOLS -u INSTALL_CODEX -u INSTALL_TYPE \
         -u UNINSTALL_TOOL -u INSTALL_GUARD_ASK_MODE -u PROJECT_DIR -u BOOTSTRAP_FORCE -u MANIFEST_PATH \
-        HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" \
+        HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" GEMINI_HOME="$probe/home/.gemini" \
         PATH="$probe/bin:$PATH" LAUNCHD_TARGET_DIR="$probe/launchd" SYSTEMD_USER_DIR="$probe/systemd" \
         AGENT_LANGUAGE=english CONTENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
         bash "$SCRIPT_DIR/install.sh" --tools "$tools" --type 1 --yes < /dev/null > "$probe/log" 2>&1; then
@@ -320,18 +335,18 @@ PY
 
 probe_path_set
 
-# Which targets are cleaned, and the lists. Order: claude, codex, agents.
+# Which targets are cleaned, and the lists. Order: claude, codex, gemini, agents.
 : > "$WORK/remove.list"
 : > "$WORK/backup.list"
 : > "$WORK/keep.list"
 CLEANED=""
 SETTINGS_FILE=""
 SETTINGS_DROPPED=0
-for t in claude codex agents; do
+for t in claude codex gemini agents; do
     root="$(target_root "$t")"
     selected=0
     case "$t" in
-        claude | codex) install_tools_has "$INSTALL_TOOLS" "$t" && selected=1 ;;
+        claude | codex | gemini) install_tools_has "$INSTALL_TOOLS" "$t" && selected=1 ;;
         agents) selected=1 ;;
     esac
     extra=()
@@ -381,11 +396,11 @@ N_BACKUP="$(wc -l < "$WORK/backup.list" | tr -d ' ')"
 echo ""
 echo "Clean install"
 if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-    echo "  Tools to install: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex)"
+    echo "  Tools to install: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
 else
     echo "  Tools to install: $INSTALL_TOOLS"
 fi
-for t in claude codex agents; do
+for t in claude codex gemini agents; do
     root="$(target_root "$t")"
     eval "found=\$FOUND_$t selected=\$SELECTED_$t"
     case " $CLEANED " in
@@ -422,7 +437,7 @@ if [ -s "$WORK/keep.list" ]; then
         printf '  %s/%s (%s)\n' "$(target_root "$t")" "$key" "$why"
     done < "$WORK/keep.list"
 fi
-for t in claude codex; do
+for t in claude codex gemini; do
     eval "found=\$FOUND_$t selected=\$SELECTED_$t"
     if [ "$found" = 1 ] && [ "$selected" = 0 ]; then
         echo ""

@@ -650,9 +650,11 @@ if ($uninstallList) {
     }
     . (Join-Path $ScriptDir 'install-manifest.ps1')
     . (Join-Path $ScriptDir 'lib' 'codex-target.ps1')
+    . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
     try {
         if (Test-InstallTool $uninstallList 'claude') { Uninstall-ClaudeGlobal }
         if (Test-InstallTool $uninstallList 'codex') { Uninstall-CodexTarget }
+        if (Test-InstallTool $uninstallList 'gemini') { Uninstall-GeminiTarget }
     } catch {
         Write-Err "Uninstall failed: $_"
         exit 1
@@ -670,13 +672,16 @@ try {
 }
 $installTools = $toolChoice.Tools
 if ($toolChoice.Source -eq 'detected') {
-    Write-Info "Tools: $installTools (found on this machine; choose with -Tools claude,codex)"
+    Write-Info "Tools: $installTools (found on this machine; choose with -Tools claude,codex,gemini)"
 } else {
     Write-Info "Tools: $installTools"
 }
 $sharedTreeInstalled = $false
 if (Test-InstallTool $installTools 'codex') {
     . (Join-Path $ScriptDir 'lib' 'codex-target.ps1')
+}
+if (Test-InstallTool $installTools 'gemini') {
+    . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
 }
 
 # Guard ask mode (#1094): INSTALL_GUARD_ASK_MODE (ask, resolve or auto). Unset
@@ -686,25 +691,27 @@ if ($env:INSTALL_GUARD_ASK_MODE -and $env:INSTALL_GUARD_ASK_MODE -cnotin @('ask'
     exit 1
 }
 if (-not (Test-InstallTool $installTools 'claude')) {
-    # Codex alone: the shared tree and the Codex adapter. Nothing under
-    # ~/.claude is written, and the Claude Code CLI check and the language
-    # prompts do not run. The content-language policy is CONTENT_LANGUAGE,
-    # else the one an earlier Claude Code install recorded, else english, so
-    # that this run does not re-render the file ~/.claude/CLAUDE.md imports.
+    # Non-Claude tools only (codex and/or gemini): the shared tree and each
+    # selected adapter. Nothing under ~/.claude is written.
     . (Join-Path $ScriptDir 'install-manifest.ps1')
-    $codexContentLanguage = if ($env:CONTENT_LANGUAGE) { $env:CONTENT_LANGUAGE } else { Read-SettingsContentLanguage -Path (Join-Path $HOME '.claude/settings.json') }
-    if (-not $codexContentLanguage) { $codexContentLanguage = 'english' }
-    Write-Info "Installing the shared tree ($(Join-Path $HOME '.agents')) and the Codex CLI adapter ($(Get-CodexTargetHome))"
+    $nonClaudeContentLanguage = if ($env:CONTENT_LANGUAGE) { $env:CONTENT_LANGUAGE } else { Read-SettingsContentLanguage -Path (Join-Path $HOME '.claude/settings.json') }
+    if (-not $nonClaudeContentLanguage) { $nonClaudeContentLanguage = 'english' }
+    Write-Info "Installing the shared tree ($(Join-Path $HOME '.agents')) and selected adapter(s): $installTools"
     try {
         . (Join-Path $BackupDir 'scripts' 'lib' 'shared-instructions.ps1')
-        Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $codexContentLanguage
-        Install-CodexTarget -RepoDir $BackupDir -ContentLanguage $codexContentLanguage
+        Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        if (Test-InstallTool $installTools 'codex') {
+            Install-CodexTarget -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        }
+        if (Test-InstallTool $installTools 'gemini') {
+            Install-GeminiTarget -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        }
     } catch {
-        Write-Err "Codex target install failed: $_"
+        Write-Err "Target install failed: $_"
         exit 1
     }
     Write-Host ""
-    Write-Success "Codex target installed. Check it with: ./scripts/verify.ps1 -Tools codex"
+    Write-Success "Target(s) installed ($installTools). Check with: ./scripts/verify.ps1 -Tools $installTools"
     exit 0
 }
 
@@ -1219,6 +1226,29 @@ if (Test-InstallTool $installTools 'codex') {
         Install-CodexTarget -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
     } catch {
         Write-Err "Codex target install failed: $_"
+        exit 1
+    }
+}
+
+# ── Gemini CLI adapter, when the tool selection names it ─────
+
+if (Test-InstallTool $installTools 'gemini') {
+    Write-Host ""
+    Write-Host "======================================================"
+    Write-Info "Gemini CLI adapter ($(Get-GeminiTargetHome))"
+    Write-Host "======================================================"
+    if (-not (Get-Command Invoke-ManifestTrackedCopy -ErrorAction SilentlyContinue)) {
+        . (Join-Path $ScriptDir 'install-manifest.ps1')
+    }
+    try {
+        if (-not $sharedTreeInstalled) {
+            . (Join-Path $BackupDir 'scripts' 'lib' 'shared-instructions.ps1')
+            Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
+            $sharedTreeInstalled = $true
+        }
+        Install-GeminiTarget -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
+    } catch {
+        Write-Err "Gemini target install failed: $_"
         exit 1
     }
 }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- Gemini CLI adapter (`adapters/gemini/`, `scripts/lib/gemini-target.{sh,ps1}`, `--tools gemini`) for command guards, subagents, shared global instructions, and installer/verify/uninstall/clean-install integration (#1124). `before-tool.{sh,ps1}` runs `core/guards/` on `BeforeTool` calls matching `run_shell_command`, blocking `block` and `ask` verdicts with exit code 2 and stderr (fail-closed). `tools/gen_agents.py` generates `adapters/gemini/agents/*.md` with strict schema keys (`name`, `description`, `kind: local`, and read-only `tools` restriction for `writes: false`). Existing user `settings.json` and `GEMINI.md` are preserved with `.claude-config` aside copies. Includes unit/installer tests (`tests/hooks/test-gemini-hook.{sh,ps1}`, `tests/scripts/test-install-gemini.{sh,ps1}`), manual cross-tool runner (`tests/cross-tool/run-gemini.sh`), CI wiring (`validate-hooks.yml`, `validate-skills.yml`), and `docs/guides/GEMINI.md`. Also adds `docs/design/antigravity-adapter.md` and `tests/cross-tool/run-agy.sh` for the consumer successor Antigravity CLI (`agy`).
+
 ### Changed
 
 - HOOKS.md says what the guard ask mode does with calls outside the Bash tool (#1122): a shell loop started with the Monitor tool, a write to a protected settings path and a PowerShell tool command, per mode, and the calls that still prompt under the `auto` profile (a command a `permissions.ask` rule matches, a PowerShell command Claude Code cannot check fully, and any call after the classifier's block limit). The statements come from the Claude Code documentation and were not run. `reference/command-construction` gains a section on these calls with the form to prefer for each, and COMPATIBILITY.md a row for the `Bash` matcher on Monitor commands (Claude Code 2.1.314). No setting, guard or installer changes.

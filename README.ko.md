@@ -7,12 +7,12 @@ Status: active · Release: [v1.18.0](https://github.com/kcenon/common_harness/re
 </p>
 
 <p align="center">
-  <strong>여러 시스템 간에 코딩 에이전트(Claude Code, Codex) 설정을 쉽게 공유하고 동기화하는 도구</strong>
+  <strong>여러 시스템 간에 코딩 에이전트(Claude Code, Codex, Gemini CLI) 설정을 쉽게 공유하고 동기화하는 도구</strong>
 </p>
 
 Claude Code 문서는 `code.claude.com/docs/en/*`로 이동했고, 이 문서의 링크는 새 주소를 씁니다. settings 필드별 안정성 분류는 [COMPATIBILITY.md](COMPATIBILITY.md#settings-field-inventory-and-stability)를 확인하세요.
 
-이 저장소는 하나의 도구 중립 원본으로 Claude Code와 Codex를 함께 지원합니다. [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md)를 확인하세요. #1085 전에는 저장소 이름이 `claude-config`, 플러그인 이름이 `claude-config`, `claude-config-lite`였으며, 기존 설치에서 바꿀 것은 [docs/install.md](docs/install.md#repository-rename)에 있습니다.
+이 저장소는 하나의 도구 중립 원본으로 Claude Code, Codex, Gemini CLI를 함께 지원합니다. [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md)를 확인하세요. #1085 전에는 저장소 이름이 `claude-config`, 플러그인 이름이 `claude-config`, `claude-config-lite`였으며, 기존 설치에서 바꿀 것은 [docs/install.md](docs/install.md#repository-rename)에 있습니다.
 
 ---
 
@@ -104,6 +104,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | 사용 시나리오, FAQ, memory sync | [docs/guides/USE_CASES.ko.md](docs/guides/USE_CASES.ko.md) |
 | Hooks 레퍼런스 | [HOOKS.md](HOOKS.md) |
 | Codex CLI 가드: 설치, 신뢰 단계, 설정 템플릿, 명령 규칙, 포트 비교 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Gemini CLI 어댑터: 설치, BeforeTool 가드, 서브에이전트, 설정 보존 | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
 | 사전 요구 사항과 호환성 | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | 설치기 내부 (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | 브랜치 모델과 릴리스 절차 | [docs/branching-strategy.md](docs/branching-strategy.md) |

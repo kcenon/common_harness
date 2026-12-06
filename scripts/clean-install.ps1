@@ -71,9 +71,10 @@ $installTools = $choice.Tools
 $roots = [ordered]@{
     claude = Join-Path $HOME '.claude'
     codex  = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' })
+    gemini = $(if ($env:GEMINI_HOME) { $env:GEMINI_HOME } else { Join-Path $HOME '.gemini' })
     agents = Join-Path $HOME '.agents'
 }
-$labels = @{ claude = 'Claude Code'; codex = 'Codex CLI'; agents = 'Shared tree' }
+$labels = @{ claude = 'Claude Code'; codex = 'Codex CLI'; gemini = 'Gemini CLI'; agents = 'Shared tree' }
 
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "claude-clean-install-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $work -Force | Out-Null
@@ -91,7 +92,7 @@ function Invoke-PathProbe {
         & chmod +x $stub
     }
     $set = @{
-        HOME = $probeHome; USERPROFILE = $probeHome; CODEX_HOME = (Join-Path $probeHome '.codex')
+        HOME = $probeHome; USERPROFILE = $probeHome; CODEX_HOME = (Join-Path $probeHome '.codex'); GEMINI_HOME = (Join-Path $probeHome '.gemini')
         PATH = "$probeBin$([System.IO.Path]::PathSeparator)$env:PATH"
         AGENT_LANGUAGE = 'english'; CONTENT_LANGUAGE = 'english'; CREATE_LOCAL = 'n'
         INSTALL_TOOLS = $null; INSTALL_CODEX = $null; UNINSTALL_TOOL = $null; INSTALL_GUARD_ASK_MODE = $null
@@ -104,7 +105,7 @@ function Invoke-PathProbe {
     }
     Write-Host 'Finding the paths the installer writes (a test install into a scratch HOME)...'
     try {
-        $log = "1`nn`n" | & $Pwsh -NoProfile -File (Join-Path $ScriptDir 'install.ps1') -Tools 'claude,codex' 2>&1 | Out-String
+        $log = "1`nn`n" | & $Pwsh -NoProfile -File (Join-Path $ScriptDir 'install.ps1') -Tools 'claude,codex,gemini' 2>&1 | Out-String
         $code = $LASTEXITCODE
     } finally {
         foreach ($name in $set.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
@@ -286,7 +287,7 @@ try {
             Write-Host "  $(Join-Path $roots[$e[0]] $rel) ($why)"
         }
     }
-    foreach ($t in 'claude', 'codex') {
+    foreach ($t in 'claude', 'codex', 'gemini') {
         if ($state[$t].Found -and -not $state[$t].Selected) {
             Write-Host ''
             Write-Host "WARNING: $($labels[$t]) is installed but not in the tool selection: the files this repository"

@@ -194,12 +194,17 @@ validate_import_syntax() {
 if [ -z "$VERIFY_TOOLS" ]; then
     [ ! -f "$HOME/.claude/.install-manifest.json" ] || VERIFY_TOOLS="claude"
     [ ! -f "${CODEX_HOME:-$HOME/.codex}/.install-manifest.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}codex"
+    [ ! -f "${GEMINI_HOME:-$HOME/.gemini}/.install-manifest.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}gemini"
 fi
 VERIFY_TOOLS="$(normalize_install_tools "${VERIFY_TOOLS:-claude}")" || exit 2
-info "Tools: $VERIFY_TOOLS (choose with --tools claude,codex)"
+info "Tools: $VERIFY_TOOLS (choose with --tools claude,codex,gemini)"
 if install_tools_has "$VERIFY_TOOLS" codex; then
     # shellcheck disable=SC1091
     . "$BACKUP_DIR/scripts/lib/codex-target.sh"
+fi
+if install_tools_has "$VERIFY_TOOLS" gemini; then
+    # shellcheck disable=SC1091
+    . "$BACKUP_DIR/scripts/lib/gemini-target.sh"
 fi
 
 SYNC_TOTAL=0
@@ -331,7 +336,7 @@ tool_summary_line() {
     echo "  $1: $(($2 + $3 + $4)) checks, in sync: $2, different: $3, missing: $4"
 }
 
-# Without claude: the shared tree and the Codex adapter, with their own
+# Without claude: the shared tree and each selected adapter, with their own
 # summary; the checks of the repository and of ~/.claude do not run.
 if ! install_tools_has "$VERIFY_TOOLS" claude; then
     echo ""
@@ -340,21 +345,39 @@ if ! install_tools_has "$VERIFY_TOOLS" claude; then
     echo "======================================================"
     echo ""
     verify_shared_tree any
-    echo ""
-    echo "======================================================"
-    info "Codex CLI target (source vs $(codex_target_home))"
-    echo "======================================================"
-    echo ""
-    verify_codex_target "$BACKUP_DIR"
+    _non_claude_fail=$((SHARED_DIFF + SHARED_MISS))
+    if install_tools_has "$VERIFY_TOOLS" codex; then
+        echo ""
+        echo "======================================================"
+        info "Codex CLI target (source vs $(codex_target_home))"
+        echo "======================================================"
+        echo ""
+        verify_codex_target "$BACKUP_DIR"
+        _non_claude_fail=$((_non_claude_fail + CODEX_VERIFY_DIFF + CODEX_VERIFY_MISS))
+    fi
+    if install_tools_has "$VERIFY_TOOLS" gemini; then
+        echo ""
+        echo "======================================================"
+        info "Gemini CLI target (source vs $(gemini_target_home))"
+        echo "======================================================"
+        echo ""
+        verify_gemini_target "$BACKUP_DIR"
+        _non_claude_fail=$((_non_claude_fail + GEMINI_VERIFY_DIFF + GEMINI_VERIFY_MISS))
+    fi
     echo ""
     tool_summary_line "Shared tree (~/.agents)" "$SHARED_OK" "$SHARED_DIFF" "$SHARED_MISS"
-    tool_summary_line "Codex CLI ($(codex_target_home))" "$CODEX_VERIFY_OK" "$CODEX_VERIFY_DIFF" "$CODEX_VERIFY_MISS"
-    if [ $((SHARED_DIFF + SHARED_MISS + CODEX_VERIFY_DIFF + CODEX_VERIFY_MISS)) -gt 0 ]; then
+    if install_tools_has "$VERIFY_TOOLS" codex; then
+        tool_summary_line "Codex CLI ($(codex_target_home))" "$CODEX_VERIFY_OK" "$CODEX_VERIFY_DIFF" "$CODEX_VERIFY_MISS"
+    fi
+    if install_tools_has "$VERIFY_TOOLS" gemini; then
+        tool_summary_line "Gemini CLI ($(gemini_target_home))" "$GEMINI_VERIFY_OK" "$GEMINI_VERIFY_DIFF" "$GEMINI_VERIFY_MISS"
+    fi
+    if [ "$_non_claude_fail" -gt 0 ]; then
         echo ""
-        warning "The installed files differ from the source. Reinstall them: ./scripts/install.sh --tools codex"
+        warning "The installed files differ from the source. Reinstall them: ./scripts/install.sh --tools $VERIFY_TOOLS"
         exit 1
     fi
-    success "The shared tree and the Codex target match the source."
+    success "The shared tree and selected target(s) ($VERIFY_TOOLS) match the source."
     exit 0
 fi
 
@@ -862,12 +885,26 @@ if install_tools_has "$VERIFY_TOOLS" codex; then
     SYNC_MISS=$((SYNC_MISS + CODEX_VERIFY_MISS))
 fi
 
+# The Gemini CLI target, when the tool selection names it (#1124).
+if install_tools_has "$VERIFY_TOOLS" gemini; then
+    echo ""
+    info "Gemini CLI target 동기화:"
+    verify_gemini_target "$BACKUP_DIR"
+    SYNC_TOTAL=$((SYNC_TOTAL + GEMINI_VERIFY_OK + GEMINI_VERIFY_DIFF + GEMINI_VERIFY_MISS))
+    SYNC_OK=$((SYNC_OK + GEMINI_VERIFY_OK))
+    SYNC_DIFF=$((SYNC_DIFF + GEMINI_VERIFY_DIFF))
+    SYNC_MISS=$((SYNC_MISS + GEMINI_VERIFY_MISS))
+fi
+
 # Sync summary, then the same per tool (#1083).
 echo ""
 tool_summary_line "Shared tree (~/.agents)" "$SHARED_OK" "$SHARED_DIFF" "$SHARED_MISS"
 tool_summary_line "Claude Code (~/.claude)" "$CLAUDE_OK" "$CLAUDE_DIFF" "$CLAUDE_MISS"
 if install_tools_has "$VERIFY_TOOLS" codex; then
     tool_summary_line "Codex CLI ($(codex_target_home))" "$CODEX_VERIFY_OK" "$CODEX_VERIFY_DIFF" "$CODEX_VERIFY_MISS"
+fi
+if install_tools_has "$VERIFY_TOOLS" gemini; then
+    tool_summary_line "Gemini CLI ($(gemini_target_home))" "$GEMINI_VERIFY_OK" "$GEMINI_VERIFY_DIFF" "$GEMINI_VERIFY_MISS"
 fi
 echo "  ─────────────────────────────────────────"
 echo "  동기화 검사:   ${SYNC_TOTAL}개"
