@@ -354,9 +354,6 @@ function Install-BootstrapSettingsAndHooks {
 
         $settingsUpdated = Update-ClaudeSettingsJson -SettingsPath $settingsTmp -AgentLang $agentLanguage -ContentLang $contentLanguage
 
-        # The memory hooks are registered only where memory sync is set up (#1024).
-        $droppedMemoryHooks = Remove-MemoryHooksUnlessSynced -SettingsPath $settingsTmp -ClaudeDir $ClaudeDir
-
         Deploy-BootstrapHooks
         Deploy-BootstrapUtilityScripts
 
@@ -372,9 +369,6 @@ function Install-BootstrapSettingsAndHooks {
     }
     if ($retiredKeys -and $retiredKeys.Count -gt 0) {
         Write-Info "removed retired setting: $($retiredKeys -join ', ')"
-    }
-    if ($droppedMemoryHooks -and $droppedMemoryHooks.Count -gt 0) {
-        Write-Info "memory sync not set up, so these hooks are not registered: $($droppedMemoryHooks -join ', ') (rerun the installer after setting it up; see docs/MEMORY_SYNC.md)"
     }
     if ($guardMode -and $guardMode -ne 'ask') {
         Write-Info "guard ask mode: $guardMode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."

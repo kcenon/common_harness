@@ -79,14 +79,7 @@ try {
     Copy-SharedSkills (Join-Path $repoRoot 'global' 'skills' '_internal') (Join-Path $agentsHome 'skills')
     $profileName = if ($IsWindows) { 'settings.windows.json' } else { 'settings.json' }
     $settingsProfile = Join-Path $repoRoot 'global' $profileName
-    # This .claude has no memory sync, so the installers publish the profile
-    # without the memory hooks (#1024). Their own helper drops them here too.
-    Remove-Item Env:CLAUDE_MEMORY_REPO_URL -ErrorAction SilentlyContinue
     Copy-Item -LiteralPath $settingsProfile -Destination (Join-Path $claude 'settings.json')
-    & {
-        . (Join-Path $repoRoot 'scripts' 'install-manifest.ps1')
-        Remove-MemoryHooksUnlessSynced -SettingsPath (Join-Path $claude 'settings.json') -ClaudeDir $claude | Out-Null
-    }
     Copy-Tree -From (Join-Path $repoRoot 'global' 'skills') -To (Join-Path $claude 'skills')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -File |
         Copy-Item -Destination (Join-Path $claude 'hooks')
@@ -175,23 +168,6 @@ try {
     # installer writes.
     $settingsPath = Join-Path $claude 'settings.json'
     $settingsDropped = [System.IO.File]::ReadAllText($settingsPath)
-    if ($settingsDropped.Contains('memory-')) {
-        throw 'FAIL: the staged settings.json still has a memory hook'
-    }
-    Copy-Item -LiteralPath $settingsProfile -Destination $settingsPath -Force
-    $out = Invoke-Verify -Dir $proj -Arguments @()
-    Assert-Contains $out 'DIFF: settings.json (hooks + permissions) -- hooks'
-    $sharedDir = Join-Path $claude 'memory-shared'
-    New-Item -ItemType Directory -Path $sharedDir | Out-Null
-    $out = Invoke-Verify -Dir $proj -Arguments @()
-    if ((Get-Findings $out).Count -ne 0) {
-        throw "FAIL: with memory-shared, the full profile reported differences`n$((Get-Findings $out) -join "`n")"
-    }
-    Assert-Contains $out 'SYNC: settings.json (hooks + permissions)'
-    Remove-Item -LiteralPath $sharedDir -Force
-    [System.IO.File]::WriteAllText($settingsPath, $settingsDropped, $utf8NoBom)
-    Write-Host 'memory hooks in settings.json: PASS'
-
     # 4c. A deployed settings.json that lost the `_note` keys of the profile
     # still registers the profile's hooks, so it is in sync; a changed timeout
     # is not (#1063).
@@ -256,7 +232,7 @@ try {
 
     # 5. Each kind of drift is reported; a CRLF and BOM rewrite is not.
     $hookVictim = if ($IsWindows) {
-        'edit-guard-dispatcher.ps1'
+        'bash-guard-dispatcher.ps1'
     } else {
         (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
     }

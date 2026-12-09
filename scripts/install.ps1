@@ -245,9 +245,6 @@ function Install-GlobalSettingsAndHooks {
 
         $settingsUpdated = Update-ClaudeSettingsJson -SettingsPath $settingsTmp -AgentLang $agentLanguage -ContentLang $contentLanguage
 
-        # The memory hooks are registered only where memory sync is set up (#1024).
-        $droppedMemoryHooks = Remove-MemoryHooksUnlessSynced -SettingsPath $settingsTmp -ClaudeDir $ClaudeDir
-
         Deploy-InstallHooks -ClaudeDir $ClaudeDir
 
         Move-Item -LiteralPath $settingsTmp -Destination $destSettings -Force -ErrorAction Stop
@@ -264,9 +261,6 @@ function Install-GlobalSettingsAndHooks {
     }
     if ($retiredKeys -and $retiredKeys.Count -gt 0) {
         Write-Info "removed retired setting: $($retiredKeys -join ', ')"
-    }
-    if ($droppedMemoryHooks -and $droppedMemoryHooks.Count -gt 0) {
-        Write-Info "memory sync not set up, so these hooks are not registered: $($droppedMemoryHooks -join ', ') (rerun the installer after setting it up; see docs/MEMORY_SYNC.md)"
     }
     if ($guardMode -ne 'ask') {
         Write-Warn "guard ask mode: $guardMode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."

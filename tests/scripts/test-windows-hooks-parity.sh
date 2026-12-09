@@ -44,7 +44,6 @@ import json, os, re, sys
 
 DISPATCHERS = {
     "bash-guard-dispatcher": "adapters/claude/hooks/bash-guard-dispatcher.ps1",
-    "edit-guard-dispatcher": "adapters/claude/hooks/edit-guard-dispatcher.ps1",
 }
 
 _guard_cache = {}

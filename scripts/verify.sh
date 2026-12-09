@@ -649,12 +649,11 @@ check_sync_settings() {
     elif ! build_error="$(cp "$src" "$expected" 2>&1)"; then
         [ -n "$build_error" ] || build_error="cannot copy the profile"
     elif build_error="$( ( . "$BACKUP_DIR/scripts/install-manifest.sh" \
-            && drop_memory_hooks_unless_synced "$expected" > /dev/null \
             && apply_guard_ask_mode "$expected" "$(guard_ask_mode_of_settings "$dst")" ) 2>&1 )"; then
         build_error=""
         src="$expected"
     elif [ -z "$build_error" ]; then
-        build_error="drop_memory_hooks_unless_synced failed"
+        build_error="apply_guard_ask_mode failed"
     fi
     if [ -n "$build_error" ]; then
         [ -z "$expected" ] || rm -f "$expected"
@@ -821,20 +820,6 @@ for lib in validate-commit-message.sh validate-language.sh; do
         check_sync "$BACKUP_DIR/hooks/lib/$lib" "$GLOBAL_DST/hooks/lib/$lib" "hooks/lib/$lib"
     fi
 done
-
-# Memory sync scripts and validators, deployed from scripts/ by install.sh and
-# bootstrap.sh (#958). Memory sync is Unix-only (#795): install.ps1 does not
-# deploy them, so a Windows tree skips the section.
-if [ "$windows_tree" -eq 0 ]; then
-    echo ""
-    info "메모리 동기화 스크립트 동기화:"
-    for f in memory-sync.sh memory-status.sh memory-notify.sh; do
-        if [ -f "$BACKUP_DIR/scripts/$f" ]; then
-            check_sync "$BACKUP_DIR/scripts/$f" "$GLOBAL_DST/scripts/$f" "scripts/$f"
-        fi
-    done
-    check_sync_tree "$BACKUP_DIR/scripts/memory" "$GLOBAL_DST/scripts/memory" "scripts/memory" top "*.sh"
-fi
 
 # Installed project, compared with project/ the way the installers deploy it.
 # A directory is detected only through its install manifest, so running verify

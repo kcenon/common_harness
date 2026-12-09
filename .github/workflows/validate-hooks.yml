@@ -98,12 +98,6 @@ jobs:
         # allow path must stay silent on stdout (#715). Wired by #850.
         run: bash tests/hook-json-escape.sh
 
-      - name: Run hook JSON-escape regression tests (group 1)
-        # #578: user-controlled reason/feedback/context strings must be
-        # jq-escaped by the group-1 hooks so adversarial characters cannot flip
-        # the decision field or break the JSON literal.
-        run: bash tests/hook-json-escape-group1.sh
-
       - name: Run hook JSON-escape regression tests (group 2)
         # #579: same escaping contract across the group-2 hooks.
         run: bash tests/hook-json-escape-group2.sh
@@ -344,17 +338,6 @@ jobs:
         run: |
           bash tests/scripts/test-backup-hooks.sh
           pwsh -NoProfile -File tests/scripts/test-backup-hooks.ps1
-
-      - name: Run install_memory_sync hook installer test
-        # Proves scripts/install.sh runs the memory repo's install-hooks.sh
-        # and warns when the clone has none (#959).
-        run: bash tests/scripts/test-install-memory-sync-hooks.sh
-
-      - name: Run memory script deployment test
-        # Proves a global install deploys the memory sync scripts and the
-        # validators memory-write-guard.sh needs, so the guard denies a secret
-        # instead of failing open (#958).
-        run: bash tests/scripts/test-install-deploys-memory-scripts.sh
 
       - name: Run hook-wiring parity test (settings.json <-> settings.windows.json)
         # Catches dormant guards: a .ps1 hook present in adapters/claude/hooks/ but not

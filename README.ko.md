@@ -60,7 +60,7 @@ common_harness를 설치하면 코딩 에이전트에 다음 기능이 적용됩
 
 **에이전트 팀 설계** — `/harness`로 프로젝트에 맞는 멀티 에이전트 아키텍처를 설계하고, 8가지 아키텍처 패턴과 오케스트레이터 템플릿을 활용합니다.
 
-**크로스 플랫폼** — macOS, Linux, Windows (PowerShell) 모두 지원합니다. Memory sync scheduler는 예외적으로 Unix 전용입니다. 자세한 내용은 [`COMPATIBILITY.md`](COMPATIBILITY.md#cross-platform-notes)를 확인하세요.
+**크로스 플랫폼** — macOS, Linux, Windows (PowerShell) 모두 지원합니다. 자세한 내용은 [`COMPATIBILITY.md`](COMPATIBILITY.md#cross-platform-notes)를 확인하세요.
 
 **필요할 때만 로드** — 규칙과 스킬은 현재 작업에 필요할 때만 로드되고, 자세한 레퍼런스는 요청할 때까지 `.claude/reference/`에 남아 있습니다. [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md)를 참조하세요.
 
@@ -99,7 +99,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | 설치, Enterprise·개인 설정, 고급 사용법 | [docs/guides/INSTALLATION.ko.md](docs/guides/INSTALLATION.ko.md) |
 | 저장소 구조 | [docs/guides/STRUCTURE.ko.md](docs/guides/STRUCTURE.ko.md) |
 | 자동 동작, 규칙, 스킬, 에이전트, MCP, 스크립트, Git hooks | [docs/guides/FEATURES.ko.md](docs/guides/FEATURES.ko.md) |
-| 사용 시나리오, FAQ, memory sync | [docs/guides/USE_CASES.ko.md](docs/guides/USE_CASES.ko.md) |
+| 사용 시나리오 및 FAQ | [docs/guides/USE_CASES.ko.md](docs/guides/USE_CASES.ko.md) |
 | Hooks 레퍼런스 | [HOOKS.md](HOOKS.md) |
 | Codex CLI 가드: 설치, 신뢰 단계, 설정 템플릿, 명령 규칙, 포트 비교 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
 | Gemini CLI 어댑터: 설치, BeforeTool 가드, 서브에이전트, 설정 보존 | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
@@ -108,7 +108,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | 브랜치 모델과 릴리스 절차 | [docs/branching-strategy.md](docs/branching-strategy.md) |
 | 공식 기능과 커스텀 기능 구분 | [docs/CUSTOM_EXTENSIONS.md](docs/CUSTOM_EXTENSIONS.md) |
 | 컨텍스트 크기와 스킬별 소모 | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
-| Memory sync 운영과 위협 모델 | [docs/MEMORY_SYNC.md](docs/MEMORY_SYNC.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| 위협 모델 (Codex 가드, guard ask mode) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README 규칙과 이를 검사하는 lint | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
 | 릴리스 기록 | [CHANGELOG.md](CHANGELOG.md) |
 

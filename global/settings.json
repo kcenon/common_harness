@@ -171,17 +171,6 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write",
-        "_note": "memory-write-guard is the only file-channel hook since #964: sensitive files are denied by permissions.deny, and read-before-edit is the native Edit/Write contract. The guard acts only on Edit and Write under ~/.claude/memory-shared/memories/ and allows everything else. Timeout is 30s rather than the 5s default: a PreToolUse timeout is fail-OPEN - the harness cancels the hook and the tool call proceeds - so an under-budgeted security guard is silently skipped, never denied. Across 35,276 local hook runs on this matcher the median is 429ms and p99 is 1,020ms, but four contention bursts timed out all three guards of a single call together, peaking at 11,141ms. 30s covers every observed case and matches the Bash channel. See issues #897 and #964.",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/memory-write-guard.sh",
-            "timeout": 30
-          }
-        ]
-      },
-      {
         "matcher": "Bash",
         "_note": "dangerous-command-guard has no if: it must read every command through shell grammar and wrappers (#991). Its timeout is 30s, like the file channel and merge-gate-guard: a PreToolUse timeout is fail-OPEN, and on the old 5s budget a local run was cancelled at 5,018ms, so that Bash call ran unguarded (#1023). merge-gate-guard starts only when the call contains gh pr merge. The wildcards on both sides are deliberate: on Claude Code 2.1.316, Bash(gh pr merge *) did not start it for bash -c, env or command wrappers, which the guard's own scope check catches. A wrong if stops a guard without any error, so tests/hooks/test-bash-channel-minimal.sh pins the rule. See issue #996.",
         "hooks": [
@@ -199,17 +188,6 @@
         ]
       }
     ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/memory-integrity-check.sh",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "SessionEnd": [
       {
         "hooks": [
@@ -217,21 +195,6 @@
             "type": "command",
             "command": "~/.claude/hooks/prune-permission-rules.sh",
             "timeout": 15
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Read",
-        "_note": "The if keeps this hook off reads outside a memory directory. It names any memor* directory under ~/.claude, not ~/.claude/memory-shared alone: on Claude Code 2.1.316, an if on a path rule matched the requested path only, so the narrower rule missed reads through the project memory symlink that docs/MEMORY_SYNC.md offers as a fallback. The hook still checks the memory root itself, so a wider match costs one process and logs nothing extra. See issue #996.",
-        "hooks": [
-          {
-            "type": "command",
-            "if": "Read(~/.claude/**/memor*/**)",
-            "command": "~/.claude/hooks/memory-access-logger.sh",
-            "timeout": 5,
-            "async": true
           }
         ]
       }
