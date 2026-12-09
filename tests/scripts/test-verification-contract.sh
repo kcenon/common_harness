@@ -129,7 +129,7 @@ echo ""
 echo "[Every harness reference that mentions a review loop links to the contract]"
 checked=0
 loop_files=0
-for f in "$SKILLS/harness/SKILL.md" "$SKILLS"/harness/reference/*.md "$SKILLS/fleet-orchestrator/SKILL.md"; do
+for f in "$SKILLS/harness/SKILL.md" "$SKILLS"/harness/reference/*.md; do
     [ -f "$f" ] || continue
     [ "$f" = "$CONTRACT" ] && continue
     checked=$((checked + 1))

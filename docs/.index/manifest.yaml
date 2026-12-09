@@ -101,16 +101,16 @@ documents:
     description: ""
     category: config
     scope: root
-    size: 15893
+    size: 15805
     tags: [config]
     sections:
       - {h: "At-a-glance", l: 9, e: 33}
       - {h: "Not checked by a hook", l: 34, e: 49}
       - {h: "Secrets outside the working directory", l: 50, e: 73}
-      - {h: "CI gates (server-side)", l: 74, e: 86}
-      - {h: "Fail-policy quick reference", l: 87, e: 93}
-      - {h: "Bypass", l: 94, e: 99}
-      - {h: "See also", l: 100, e: 105}
+      - {h: "CI gates (server-side)", l: 74, e: 85}
+      - {h: "Fail-policy quick reference", l: 86, e: 92}
+      - {h: "Bypass", l: 93, e: 98}
+      - {h: "See also", l: 99, e: 104}
   - path: "HOOKS.md"
     title: "Hook Configuration Guide"
     description: ""
@@ -221,37 +221,37 @@ documents:
     description: ""
     category: root
     scope: root
-    size: 10863
+    size: 10603
     tags: [config,readme]
     sections:
       - {h: "Common Harness: 범용 에이전트 설정", l: 1, e: 18}
-      - {h: "빠른 시작", l: 19, e: 46}
-      - {h: "설치하면 무엇이 달라지나요", l: 47, e: 70}
-      - {h: "설치", l: 71, e: 96}
-      - {h: "문서", l: 97, e: 118}
-      - {h: "버전 관리", l: 119, e: 134}
-      - {h: "기여", l: 135, e: 144}
-      - {h: "Related Projects", l: 145, e: 146}
-      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 147, e: 155}
-      - {h: "License", l: 156, e: 160}
+      - {h: "빠른 시작", l: 19, e: 44}
+      - {h: "설치하면 무엇이 달라지나요", l: 45, e: 68}
+      - {h: "설치", l: 69, e: 94}
+      - {h: "문서", l: 95, e: 116}
+      - {h: "버전 관리", l: 117, e: 132}
+      - {h: "기여", l: 133, e: 142}
+      - {h: "Related Projects", l: 143, e: 144}
+      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 145, e: 153}
+      - {h: "License", l: 154, e: 158}
   - path: "README.md"
     title: "Common Harness: General-Purpose Agent Configuration"
     description: ""
     category: root
     scope: root
-    size: 9951
+    size: 9707
     tags: [config,readme]
     sections:
       - {h: "Common Harness: General-Purpose Agent Configuration", l: 1, e: 18}
-      - {h: "Quick Start", l: 19, e: 46}
-      - {h: "What You Get", l: 47, e: 70}
-      - {h: "Installation", l: 71, e: 96}
-      - {h: "Documentation", l: 97, e: 118}
-      - {h: "Versioning", l: 119, e: 134}
-      - {h: "Contributing", l: 135, e: 144}
-      - {h: "Related Projects", l: 145, e: 146}
-      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 147, e: 155}
-      - {h: "License", l: 156, e: 160}
+      - {h: "Quick Start", l: 19, e: 44}
+      - {h: "What You Get", l: 45, e: 68}
+      - {h: "Installation", l: 69, e: 94}
+      - {h: "Documentation", l: 95, e: 116}
+      - {h: "Versioning", l: 117, e: 132}
+      - {h: "Contributing", l: 133, e: 142}
+      - {h: "Related Projects", l: 143, e: 144}
+      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 145, e: 153}
+      - {h: "License", l: 154, e: 158}
   - path: "THIRD_PARTY_NOTICES.md"
     title: "Third-Party Notices"
     description: ""
@@ -968,31 +968,6 @@ documents:
       - {h: "Phase 3: Monitoring (Ongoing)", l: 271, e: 276}
       - {h: "Conclusion", l: 277, e: 288}
       - {h: "References", l: 289, e: 293}
-  - path: "docs/batch-drift-regression.md"
-    title: "Batch Drift Regression Test"
-    description: ""
-    category: docs
-    scope: docs
-    size: 8970
-    tags: [docs]
-    sections:
-      - {h: "Overview", l: 16, e: 22}
-      - {h: "Architecture", l: 23, e: 46}
-      - {h: "Components", l: 47, e: 59}
-      - {h: "Drift Signals", l: 60, e: 76}
-      - {h: "Thresholds", l: 77, e: 89}
-      - {h: "Tuning Thresholds", l: 90, e: 95}
-      - {h: "Running the Test", l: 96, e: 97}
-      - {h: "Locally", l: 98, e: 116}
-      - {h: "Via GitHub Actions", l: 117, e: 124}
-      - {h: "CI Requirements", l: 125, e: 133}
-      - {h: "Triage Guide", l: 134, e: 135}
-      - {h: "When the regression test fails", l: 136, e: 142}
-      - {h: "Common failure causes", l: 143, e: 152}
-      - {h: "Intentional regression testing", l: 153, e: 167}
-      - {h: "Outputs", l: 168, e: 176}
-      - {h: "Result freshness", l: 177, e: 198}
-      - {h: "Cost", l: 199, e: 210}
   - path: "docs/branching-strategy.md"
     title: "Branching Strategy"
     description: ""
@@ -1437,32 +1412,6 @@ documents:
       - {h: "Out of Scope", l: 83, e: 88}
       - {h: "Decision Matrix", l: 89, e: 96}
       - {h: "Recommendation", l: 97, e: 108}
-  - path: "docs/distributed-batch-dispatch.md"
-    title: "Distributed Batch Dispatch via RemoteTrigger"
-    description: ""
-    category: docs
-    scope: docs
-    size: 16836
-    tags: [docs]
-    sections:
-      - {h: "Background", l: 8, e: 19}
-      - {h: "Known Properties of RemoteTrigger", l: 20, e: 23}
-      - {h: "API surface", l: 24, e: 37}
-      - {h: "Execution model", l: 38, e: 47}
-      - {h: "`/schedule` skill", l: 48, e: 51}
-      - {h: "Six Research Questions", l: 52, e: 53}
-      - {h: "Q1. Can `RemoteTrigger create` accept arbitrary skill invocations with arguments?", l: 54, e: 64}
-      - {h: "Q2. What is the per-trigger creation and dispatch latency?", l: 65, e: 75}
-      - {h: "Q3. How are completions reported back to the orchestrator?", l: 76, e: 88}
-      - {h: "Q4. Cost model — 30 remote sessions vs 30 subagents vs 30 process invocations", l: 89, e: 108}
-      - {h: "Q5. Failure isolation guarantees", l: 109, e: 117}
-      - {h: "Q6. Concurrency limits and rate limiting", l: 118, e: 127}
-      - {h: "Cost comparison summary table", l: 128, e: 136}
-      - {h: "Decision", l: 137, e: 140}
-      - {h: "Rationale", l: 141, e: 154}
-      - {h: "Empirical test plan (for future revisit)", l: 155, e: 169}
-      - {h: "Relationship to other tier-3 issues", l: 170, e: 175}
-      - {h: "Acceptance criteria for this issue", l: 176, e: 182}
   - path: "docs/emphasis-guide.md"
     title: "Documentation Emphasis Guidelines"
     description: ""
@@ -1488,23 +1437,6 @@ documents:
       - {h: "Commit and PR Rules Emphasis", l: 204, e: 220}
       - {h: "Verification Checklist", l: 221, e: 232}
       - {h: "References", l: 233, e: 240}
-  - path: "docs/fleet-orchestrator.md"
-    title: "Fleet Orchestrator — Parallel Multi-Repo Directive Execution"
-    description: ""
-    category: docs
-    scope: docs
-    size: 7705
-    tags: [docs]
-    sections:
-      - {h: "Background", l: 9, e: 26}
-      - {h: "Architecture", l: 27, e: 51}
-      - {h: "Relationship to Existing Skills", l: 52, e: 65}
-      - {h: "When to Reach For This Skill", l: 66, e: 76}
-      - {h: "Example Invocations", l: 77, e: 91}
-      - {h: "Output Artifacts", l: 92, e: 106}
-      - {h: "Failure Isolation", l: 107, e: 121}
-      - {h: "Dependencies", l: 122, e: 129}
-      - {h: "References", l: 130, e: 136}
   - path: "docs/guides/CODEX.md"
     title: "Codex CLI Guards"
     description: ""
@@ -1899,7 +1831,7 @@ documents:
     description: ""
     category: config
     scope: global
-    size: 2466
+    size: 2444
     tags: [config,global]
     sections:
       - {h: "Core Settings", l: 5, e: 10}
@@ -2127,77 +2059,6 @@ documents:
       - {h: "T-3. Workflow Phases (Lead coordinates)", l: 154, e: 201}
       - {h: "T-4. Cleanup", l: 202, e: 210}
       - {h: "T-Error. Team Mode Fallback", l: 211, e: 217}
-  - path: "global/skills/_internal/fleet-orchestrator/SKILL.md"
-    title: "ref_docs keys:"
-    description: ""
-    category: skill
-    scope: global
-    size: 23323
-    tags: [global,skill]
-    sections:
-      - {h: "When to Use This Skill", l: 39, e: 51}
-      - {h: "Execution Mode: Sub-agent (Parallel) with Supervisor", l: 52, e: 66}
-      - {h: "Agent Configuration", l: 67, e: 76}
-      - {h: "Architecture", l: 77, e: 92}
-      - {h: "Workflow", l: 93, e: 94}
-      - {h: "Phase 1: Input Resolution and Validation", l: 95, e: 113}
-      - {h: "Phase 2: Manifest Initialization", l: 114, e: 155}
-      - {h: "Phase 2.5: Top-K Agent Routing (per worker)", l: 156, e: 167}
-      - {h: "Agent Metadata Contract", l: 168, e: 186}
-      - {h: "Scoring Function", l: 187, e: 208}
-      - {h: "Selection", l: 209, e: 240}
-      - {h: "Unit Test Points", l: 241, e: 259}
-      - {h: "Fallback and Compatibility", l: 260, e: 267}
-      - {h: "Phase 3: Fan-out Worker Dispatch", l: 268, e: 304}
-      - {h: "Phase 4: Supervisor Polling Loop", l: 305, e: 327}
-      - {h: "Phase 5: Aggregation and Reporting", l: 328, e: 347}
-      - {h: "Phase 6: Cleanup", l: 350, e: 357}
-      - {h: "Status Table Rendering", l: 358, e: 363}
-      - {h: "Fleet Status — fleet-20260420-071500", l: 364, e: 378}
-      - {h: "Final Report", l: 379, e: 381}
-      - {h: "Fleet Execution Report — fleet-20260420-071500", l: 382, e: 393}
-      - {h: "Per-Repo Outcomes", l: 394, e: 404}
-      - {h: "Action Required", l: 405, e: 411}
-      - {h: "Error Handling", l: 412, e: 423}
-      - {h: "Test Scenarios", l: 424, e: 425}
-      - {h: "Normal Flow", l: 426, e: 438}
-      - {h: "Failure Isolation Flow", l: 439, e: 448}
-      - {h: "Pre-flight Exclusion Flow", l: 449, e: 456}
-      - {h: "Dependencies and Related Skills", l: 457, e: 474}
-      - {h: "References", l: 475, e: 480}
-      - {h: "Output Checklist", l: 481, e: 491}
-      - {h: "Reanchoring Loop Invariants", l: 492, e: 497}
-      - {h: "Side Effects and Loop-Safety", l: 498, e: 500}
-  - path: "global/skills/_internal/fleet-orchestrator/reference/worker-template.md"
-    title: "Fleet Worker Prompt Template"
-    description: ""
-    category: reference
-    scope: global
-    size: 13385
-    tags: [global,reference,skill]
-    sections:
-      - {h: "Template Substitutions", l: 9, e: 32}
-      - {h: "Your Mission", l: 33, e: 51}
-      - {h: "Non-Negotiable Rules", l: 52, e: 60}
-      - {h: "Manifest Update Protocol", l: 61, e: 94}
-      - {h: "Worker Phases", l: 95, e: 100}
-      - {h: "Phase: preflight", l: 101, e: 107}
-      - {h: "Phase: issue-creation (conditional)", l: 108, e: 119}
-      - {h: "Phase: branching", l: 120, e: 125}
-      - {h: "Phase: agent-routing (Top-K)", l: 126, e: 155}
-      - {h: "Phase: implementing", l: 161, e: 167}
-      - {h: "Phase: building", l: 168, e: 173}
-      - {h: "Phase: pr-creation", l: 174, e: 179}
-      - {h: "Phase: ci-monitoring", l: 180, e: 187}
-      - {h: "Phase: ci-retry", l: 188, e: 195}
-      - {h: "Phase: merging", l: 196, e: 201}
-      - {h: "Phase: cleanup", l: 202, e: 206}
-      - {h: "Phase: completed", l: 207, e: 211}
-      - {h: "Phase: failed (any point)", l: 212, e: 230}
-      - {h: "Error Class Guide", l: 231, e: 248}
-      - {h: "Logging", l: 249, e: 263}
-      - {h: "Interaction with issue-work / pr-work", l: 264, e: 276}
-      - {h: "Exit Criteria", l: 277, e: 287}
   - path: "global/skills/_internal/harness/SKILL.md"
     title: "ref_docs keys:"
     description: ""

@@ -16,7 +16,6 @@ on:
       - 'hooks/**'
       - 'tests/hooks/**'
       - 'tests/hooks/fixtures/**'
-      - 'tests/batch_drift_benchmark/**'
       - 'plugin/**'
       - 'plugin-lite/**'
       - 'tests/plugin/**'
@@ -113,23 +112,6 @@ jobs:
         # #639: every whitelisted SonarQube rule keeps a before/after fixture
         # pair that matches, byte-for-byte, its auto-fixable-rules.md pattern.
         run: bash tests/sonar-fix/test-fixtures.sh
-
-      - name: Run batch drift regression runner tests
-        # Offline unit tests for tests/batch_drift_regression/run-regression.sh
-        # (argument parsing, dry-run output, threshold loading, assertions).
-        run: bash tests/batch_drift_regression/test-run-regression.sh
-
-      - name: Run drift benchmark extractor tests
-        run: bash tests/batch_drift_benchmark/test-extractors.sh
-
-      - name: Run scratch repo seeding tests
-        run: bash tests/batch_drift_benchmark/test-seed-scratch-repo.sh
-
-      - name: Run aggregator tests
-        run: bash tests/batch_drift_benchmark/test-aggregate-results.sh
-
-      - name: Run benchmark orchestrator tests
-        run: bash tests/batch_drift_benchmark/test-run-benchmark.sh
 
       - name: Run plugin standalone regression tests
         # Validates plugin/hooks/hooks.json inline guards when no probe
@@ -503,7 +485,7 @@ jobs:
             fi
           done < <(git ls-files '*.sh')
           # Strict loop: hook + benchmark scripts held to the stricter warning bar.
-          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh adapters/gemini/hooks/*.sh core/guards/*.sh tests/batch_drift_benchmark/*.sh; do
+          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh adapters/gemini/hooks/*.sh core/guards/*.sh; do
             echo "Checking (warning) $script..."
             if ! shellcheck -S warning -e SC2086 "$script"; then
               failed=1
