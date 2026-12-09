@@ -392,24 +392,8 @@ deploy_bootstrap_hooks() {
 deploy_bootstrap_scripts() {
     local scripts_src="$INSTALL_DIR/global/scripts"
     local scripts_dst="$CLAUDE_DIR/scripts"
-    local memory_script
-
     if [ -d "$scripts_src" ]; then
         copy_bootstrap_files "$scripts_src" "$scripts_dst" "*.sh" 1 "scripts" || return 1
-    fi
-
-    # Memory sync scripts and validators (issue #958), same set as
-    # scripts/install.sh. settings.json registers memory-write-guard.sh, which
-    # allows the write unchecked when ~/.claude/scripts/memory/ lacks the
-    # validators, so they ship before settings.json is published. Unix-only
-    # (#795): bootstrap.ps1 has no counterpart.
-    if [ -d "$INSTALL_DIR/scripts/memory" ]; then
-        for memory_script in memory-sync.sh memory-status.sh memory-notify.sh; do
-            if [ -f "$INSTALL_DIR/scripts/$memory_script" ]; then
-                copy_bootstrap_files "$INSTALL_DIR/scripts" "$scripts_dst" "$memory_script" 1 "scripts" || return 1
-            fi
-        done
-        copy_bootstrap_files "$INSTALL_DIR/scripts/memory" "$scripts_dst/memory" "*.sh" 1 "scripts/memory" || return 1
     fi
 
     return 0
@@ -465,14 +449,6 @@ install_bootstrap_settings_and_hooks() {
             ;;
     esac
 
-    # The memory hooks are registered only where memory sync is set up (#1024).
-    local dropped_memory_hooks
-    dropped_memory_hooks="$(drop_memory_hooks_unless_synced "$settings_tmp")" || {
-        rm -f "$settings_tmp"
-        error "the memory hooks could not be removed from the staged settings. settings.json was not changed."
-    }
-    dropped_memory_hooks="$(printf '%s' "$dropped_memory_hooks" | tr '\n' ' ' | sed -e 's/ *$//')"
-
     if ! deploy_bootstrap_hooks; then
         rm -f "$settings_tmp"
         error "Hook 스크립트 배포 실패. settings.json을 변경하지 않았습니다."
@@ -493,9 +469,6 @@ install_bootstrap_settings_and_hooks() {
     fi
     if [ -n "$retired_keys" ]; then
         info "removed retired setting: $retired_keys"
-    fi
-    if [ -n "$dropped_memory_hooks" ]; then
-        info "memory sync not set up, so these hooks are not registered: $dropped_memory_hooks (rerun the installer after setting it up; see docs/MEMORY_SYNC.md)"
     fi
     if [ "$guard_mode" != "ask" ]; then
         warning "guard ask mode: $guard_mode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."

@@ -101,75 +101,37 @@ documents:
     description: ""
     category: config
     scope: root
-    size: 15805
+    size: 15487
     tags: [config]
     sections:
-      - {h: "At-a-glance", l: 9, e: 33}
-      - {h: "Not checked by a hook", l: 34, e: 49}
-      - {h: "Secrets outside the working directory", l: 50, e: 73}
-      - {h: "CI gates (server-side)", l: 74, e: 85}
-      - {h: "Fail-policy quick reference", l: 86, e: 92}
-      - {h: "Bypass", l: 93, e: 98}
-      - {h: "See also", l: 99, e: 104}
+      - {h: "At-a-glance", l: 9, e: 32}
+      - {h: "Not checked by a hook", l: 33, e: 48}
+      - {h: "Secrets outside the working directory", l: 49, e: 72}
+      - {h: "CI gates (server-side)", l: 73, e: 84}
+      - {h: "Fail-policy quick reference", l: 85, e: 91}
+      - {h: "Bypass", l: 92, e: 97}
+      - {h: "See also", l: 98, e: 103}
   - path: "HOOKS.md"
     title: "Hook Configuration Guide"
     description: ""
     category: config
     scope: root
-    size: 72268
+    size: 69582
     tags: [config,hook,hooks]
     sections:
       - {h: "Overview", l: 7, e: 10}
-      - {h: "Hook Policy", l: 11, e: 22}
-      - {h: "Registered hooks", l: 23, e: 37}
-      - {h: "Where the removed rules live now", l: 38, e: 59}
-      - {h: "Shared libraries and their consumers", l: 60, e: 74}
+      - {h: "Hook Policy", l: 11, e: 74}
       - {h: "Quick Navigation", l: 75, e: 92}
       - {h: "Configuration File Locations", l: 93, e: 99}
-      - {h: "Global Hooks (global/settings.json)", l: 100, e: 111}
-      - {h: "1. Sensitive File Protection (permissions.deny)", l: 112, e: 124}
-      - {h: "2. Destructive Command Guard (PreToolUse)", l: 125, e: 166}
-      - {h: "Absolute paths", l: 167, e: 230}
-      - {h: "3. Merge Gate Guard (PreToolUse)", l: 231, e: 285}
-      - {h: "4. Memory Hooks", l: 286, e: 299}
-      - {h: "5. Session-End Housekeeping (SessionEnd)", l: 300, e: 329}
-      - {h: "Hook Response Format", l: 330, e: 374}
-      - {h: "Project Hooks (project/.claude/settings.json)", l: 375, e: 380}
-      - {h: "1. Auto Formatting (PostToolUse)", l: 381, e: 401}
-      - {h: "Permission Settings", l: 402, e: 458}
-      - {h: "Over-length commands and the parse limit", l: 459, e: 481}
-      - {h: "Windows Support (PowerShell)", l: 482, e: 483}
-      - {h: "Overview", l: 484, e: 492}
-      - {h: "How It Works", l: 493, e: 507}
-      - {h: "Bash Guard Dispatcher (Windows)", l: 508, e: 599}
-      - {h: "Edit Guard Dispatcher (Windows)", l: 600, e: 694}
-      - {h: "PowerShell Hook Scripts", l: 695, e: 709}
-      - {h: "Key Differences from Bash Hooks", l: 710, e: 718}
-      - {h: "Prerequisites", l: 719, e: 729}
-      - {h: "Troubleshooting (Windows)", l: 730, e: 731}
-      - {h: "\"File cannot be loaded because running scripts is disabled\"", l: 732, e: 736}
-      - {h: "Hooks not executing", l: 737, e: 742}
-      - {h: "\"pwsh is not recognized\"", l: 743, e: 747}
-      - {h: "Customization", l: 748, e: 749}
-      - {h: "Disabling Hooks", l: 750, e: 753}
-      - {h: "Adding New Hooks", l: 754, e: 770}
-      - {h: "Matcher Patterns", l: 771, e: 779}
-      - {h: "Troubleshooting", l: 780, e: 781}
-      - {h: "Hook is not executing", l: 782, e: 787}
-      - {h: "Timeout occurring", l: 788, e: 814}
-      - {h: "Formatter not working", l: 815, e: 823}
+      - {h: "Global Hooks (global/settings.json)", l: 100, e: 374}
+      - {h: "Project Hooks (project/.claude/settings.json)", l: 375, e: 401}
+      - {h: "Permission Settings", l: 402, e: 481}
+      - {h: "Windows Support (PowerShell)", l: 482, e: 747}
+      - {h: "Customization", l: 748, e: 779}
+      - {h: "Troubleshooting", l: 780, e: 823}
       - {h: "Git Hooks: Pre-push Protected Branch Guard", l: 824, e: 863}
       - {h: "References", l: 864, e: 876}
-      - {h: "Auto-Generated Hook Catalog", l: 877, e: 884}
-      - {h: "Index", l: 885, e: 901}
-      - {h: "Hook Details", l: 902, e: 903}
-      - {h: "bash-guard-dispatcher", l: 904, e: 921}
-      - {h: "dangerous-command-guard", l: 922, e: 957}
-      - {h: "memory-access-logger", l: 958, e: 974}
-      - {h: "memory-integrity-check", l: 975, e: 991}
-      - {h: "memory-write-guard", l: 992, e: 1008}
-      - {h: "merge-gate-guard", l: 1009, e: 1027}
-      - {h: "prune-permission-rules", l: 1028, e: 1046}
+      - {h: "Auto-Generated Hook Catalog", l: 877, e: 973}
   - path: "PREREQUISITES.md"
     title: "Prerequisites"
     description: ""
@@ -221,7 +183,7 @@ documents:
     description: ""
     category: root
     scope: root
-    size: 10603
+    size: 10495
     tags: [config,readme]
     sections:
       - {h: "Common Harness: 범용 에이전트 설정", l: 1, e: 18}
@@ -239,7 +201,7 @@ documents:
     description: ""
     category: root
     scope: root
-    size: 9707
+    size: 9603
     tags: [config,readme]
     sections:
       - {h: "Common Harness: General-Purpose Agent Configuration", l: 1, e: 18}
@@ -321,326 +283,6 @@ documents:
       - {h: "Official Documentation References", l: 449, e: 459}
       - {h: "ADR / Design Doc Frontmatter (#624)", l: 460, e: 503}
       - {h: "Reporting Issues", l: 504, e: 514}
-  - path: "docs/MEMORY_MIGRATION.md"
-    title: "Memory Sync — Single-Machine Migration Runbook"
-    description: ""
-    category: docs
-    scope: docs
-    size: 29318
-    tags: [docs,memory]
-    sections:
-      - {h: "Table of Contents", l: 11, e: 31}
-      - {h: "1. Purpose and Scope", l: 32, e: 43}
-      - {h: "In scope", l: 44, e: 53}
-      - {h: "Out of scope", l: 54, e: 65}
-      - {h: "Tested platforms", l: 66, e: 72}
-      - {h: "Conventions", l: 73, e: 88}
-      - {h: "2. Pre-flight Checklist", l: 89, e: 127}
-      - {h: "3. Phase 1 — Backup", l: 128, e: 133}
-      - {h: "Commands", l: 134, e: 140}
-      - {h: "Verify", l: 141, e: 147}
-      - {h: "If this fails", l: 148, e: 156}
-      - {h: "4. Phase 2 — Backfill Local Frontmatter", l: 157, e: 167}
-      - {h: "Dry-run first", l: 168, e: 176}
-      - {h: "Apply", l: 177, e: 180}
-      - {h: "Verify", l: 181, e: 188}
-      - {h: "If this fails", l: 189, e: 199}
-      - {h: "5. Phase 3 — Trust-Level Baseline Review", l: 200, e: 206}
-      - {h: "Read the decision record", l: 207, e: 213}
-      - {h: "Reconcile with your local files", l: 214, e: 227}
-      - {h: "Move quarantined files", l: 228, e: 237}
-      - {h: "Verify", l: 238, e: 249}
-      - {h: "6. Phase 4 — Clone claude-memory and Install Hooks", l: 250, e: 255}
-      - {h: "Clone", l: 256, e: 259}
-      - {h: "Install the data-side hook", l: 260, e: 269}
-      - {h: "Verify", l: 270, e: 276}
-      - {h: "Tracker-side PreToolUse hook (already registered)", l: 277, e: 289}
-      - {h: "If this fails", l: 290, e: 303}
-      - {h: "7. Phase 5 — Redirect Project Memory to the Shared Clone", l: 304, e: 308}
-      - {h: "Primary: redirect via `autoMemoryDirectory` (recommended)", l: 309, e: 327}
-      - {h: "Stage the swap", l: 328, e: 332}
-      - {h: "Move classified files into the clone", l: 333, e: 343}
-      - {h: "Create the symlink (fallback only)", l: 344, e: 350}
-      - {h: "Verify", l: 351, e: 356}
-      - {h: "Commit the migrated files", l: 357, e: 367}
-      - {h: "If this fails", l: 368, e: 380}
-      - {h: "8. Phase 6 — Verify the Write-Guard Hook", l: 381, e: 386}
-      - {h: "Open a new Claude Code session", l: 387, e: 390}
-      - {h: "Issue a deliberately unsafe write", l: 391, e: 404}
-      - {h: "Expected outcome", l: 405, e: 410}
-      - {h: "Verify", l: 411, e: 415}
-      - {h: "Cleanup", l: 416, e: 422}
-      - {h: "If this fails", l: 423, e: 438}
-      - {h: "9. Phase 7 — First Manual Sync", l: 439, e: 443}
-      - {h: "Dry-run", l: 444, e: 464}
-      - {h: "Real sync", l: 465, e: 480}
-      - {h: "Verify", l: 481, e: 487}
-      - {h: "If this fails", l: 488, e: 502}
-      - {h: "10. Phase 8 — Post-Migration Validation", l: 503, e: 507}
-      - {h: "Commands", l: 508, e: 514}
-      - {h: "Expected results", l: 515, e: 526}
-      - {h: "If this fails", l: 527, e: 538}
-      - {h: "11. Phase 9 — Post-Flight (Session Health)", l: 539, e: 543}
-      - {h: "SessionStart hook output", l: 544, e: 553}
-      - {h: "`memory-status.sh`", l: 554, e: 572}
-      - {h: "`memory-notify.sh`", l: 573, e: 585}
-      - {h: "12. Schedule (Forward Reference)", l: 586, e: 609}
-      - {h: "13. Rollback Procedure", l: 610, e: 615}
-      - {h: "Commands", l: 616, e: 628}
-      - {h: "Verify", l: 629, e: 640}
-      - {h: "If rollback itself fails", l: 641, e: 651}
-      - {h: "14. Cleanup (After Observation Period)", l: 652, e: 657}
-      - {h: "After 7 days of stable operation", l: 658, e: 670}
-      - {h: "Per-file backfill backups", l: 671, e: 678}
-      - {h: "Do not delete", l: 679, e: 685}
-      - {h: "15. Common Pitfalls", l: 686, e: 700}
-      - {h: "16. Versioning", l: 701, e: 726}
-  - path: "docs/MEMORY_STABILIZATION_CHECKLIST.md"
-    title: "Memory Sync — Single-Machine Stabilization Checklist"
-    description: ""
-    category: docs
-    scope: docs
-    size: 14959
-    tags: [docs,memory]
-    sections:
-      - {h: "Table of Contents", l: 11, e: 23}
-      - {h: "1. Purpose", l: 24, e: 38}
-      - {h: "In scope", l: 39, e: 47}
-      - {h: "Out of scope", l: 48, e: 59}
-      - {h: "2. Pre-flight", l: 60, e: 81}
-      - {h: "3. Daily Routine (~5 minutes)", l: 82, e: 86}
-      - {h: "Step 1 — Status snapshot", l: 87, e: 104}
-      - {h: "Step 2 — Log chronology", l: 105, e: 118}
-      - {h: "Step 3 — Alerts log", l: 119, e: 131}
-      - {h: "Step 4 — Synthetic clean write test", l: 132, e: 148}
-      - {h: "Step 5 — Synthetic reject test", l: 149, e: 175}
-      - {h: "Step 6 — Read test", l: 176, e: 189}
-      - {h: "Step 7 — Remote CI check (lightweight)", l: 190, e: 204}
-      - {h: "4. Daily Log Template", l: 205, e: 234}
-      - {h: "5. Pass / Fail Criteria", l: 235, e: 236}
-      - {h: "Week-level pass", l: 237, e: 246}
-      - {h: "Week-level fail (any one triggers rollback)", l: 247, e: 258}
-      - {h: "Day-level skip", l: 259, e: 272}
-      - {h: "6. Anomaly Procedure", l: 273, e: 313}
-      - {h: "7. Closing the Observation", l: 314, e: 315}
-      - {h: "On 7 consecutive clean days (go)", l: 316, e: 344}
-      - {h: "On rollback (no-go)", l: 345, e: 352}
-      - {h: "On gaps revealed in [`docs/MEMORY_MIGRATION.md`](./MEMORY_MIGRATION.md)", l: 353, e: 361}
-      - {h: "8. Versioning", l: 362, e: 382}
-  - path: "docs/MEMORY_SYNC.md"
-    title: "Memory Sync — Operations Guide"
-    description: ""
-    category: docs
-    scope: docs
-    size: 59013
-    tags: [docs,memory]
-    sections:
-      - {h: "Table of Contents", l: 11, e: 34}
-      - {h: "1. What This Is", l: 35, e: 59}
-      - {h: "2. Architecture", l: 60, e: 96}
-      - {h: "Component map", l: 97, e: 115}
-      - {h: "3. Installation", l: 116, e: 149}
-      - {h: "Manual install (after global config is already in place)", l: 150, e: 168}
-      - {h: "Verification", l: 169, e: 170}
-      - {h: "macOS", l: 171, e: 181}
-      - {h: "Linux", l: 182, e: 194}
-      - {h: "Behavior notes", l: 195, e: 214}
-      - {h: "4. Single-Machine Migration", l: 215, e: 235}
-      - {h: "5. Adding a New Machine", l: 236, e: 253}
-      - {h: "5.1 Pre-flight checklist", l: 254, e: 274}
-      - {h: "5.2 Phase 1 — Set up SSH signing on the new machine", l: 275, e: 301}
-      - {h: "5.3 Phase 2 — Install the global tracker config and the memory sync", l: 302, e: 352}
-      - {h: "5.4 Phase 3 — First incoming sync (pull-only, observed)", l: 353, e: 382}
-      - {h: "5.5 Phase 4 — Verify the SessionStart integrity hook", l: 383, e: 397}
-      - {h: "5.6 Phase 5 — Test the write path", l: 398, e: 423}
-      - {h: "5.7 Phase 6 — Redirect the project memory directory", l: 424, e: 482}
-      - {h: "5.8 Phase 7 — Verify primary picked up the change", l: 483, e: 502}
-      - {h: "5.9 Phase 8 — Schedule and stabilize", l: 503, e: 524}
-      - {h: "5.10 Common pitfalls", l: 525, e: 568}
-      - {h: "5.11 End-to-end verification", l: 569, e: 587}
-      - {h: "5.12 Edge cases", l: 588, e: 602}
-      - {h: "5.13 Rollback", l: 603, e: 630}
-      - {h: "6. Daily Operations", l: 631, e: 632}
-      - {h: "Manual sync", l: 633, e: 661}
-      - {h: "Reading `memory-status.sh` output", l: 662, e: 685}
-      - {h: "Acting on `memory-integrity-check` warnings at SessionStart", l: 686, e: 719}
-      - {h: "7. Validators", l: 720, e: 744}
-      - {h: "Continuous integration", l: 745, e: 762}
-      - {h: "8. Trust Tiers", l: 763, e: 792}
-      - {h: "9. Audit", l: 793, e: 794}
-      - {h: "Weekly audit ([#528](https://github.com/kcenon/common_harness/issues/528))", l: 795, e: 814}
-      - {h: "Exit codes", l: 815, e: 821}
-      - {h: "Idempotency", l: 822, e: 827}
-      - {h: "Network and dependency tolerance", l: 828, e: 835}
-      - {h: "Schedule", l: 836, e: 843}
-      - {h: "Monthly semantic review ([#530](https://github.com/kcenon/common_harness/issues/530))", l: 844, e: 863}
-      - {h: "Schedule", l: 864, e: 898}
-      - {h: "Cost and opt-in note", l: 899, e: 910}
-      - {h: "`/memory-review` interactive review", l: 911, e: 947}
-      - {h: "10. Privacy: Memory-Access Logging", l: 948, e: 974}
-      - {h: "Privacy summary", l: 975, e: 985}
-      - {h: "11. Conflict Resolution", l: 986, e: 1020}
-      - {h: "Resolution rules", l: 1021, e: 1031}
-      - {h: "When to abort instead of resolving", l: 1032, e: 1050}
-      - {h: "12. Rollback Procedures", l: 1051, e: 1052}
-      - {h: "Single-machine rollback", l: 1053, e: 1076}
-      - {h: "Whole-system rollback", l: 1077, e: 1088}
-      - {h: "Disaster recovery (repository loss)", l: 1089, e: 1097}
-      - {h: "13. SSH Commit Signing", l: 1098, e: 1106}
-      - {h: "Initial setup", l: 1107, e: 1119}
-      - {h: "Rotation procedure", l: 1120, e: 1132}
-      - {h: "Compromise procedure", l: 1133, e: 1154}
-      - {h: "14. Uninstall", l: 1155, e: 1180}
-      - {h: "15. Test Mode", l: 1181, e: 1205}
-      - {h: "16. Troubleshooting", l: 1206, e: 1207}
-      - {h: "\"memory-sync.sh exits 5 (lock contention)\"", l: 1208, e: 1228}
-      - {h: "\"Last sync 28h ago — sync may be stuck\"", l: 1229, e: 1252}
-      - {h: "\"Auto-quarantine on post-pull validation\"", l: 1253, e: 1279}
-      - {h: "\"Merge conflict — manual resolution required\" (exit 3)", l: 1280, e: 1283}
-      - {h: "\"memory-write-guard hook blocked write\"", l: 1284, e: 1302}
-      - {h: "\"claude-memory push refused: signed commits required\"", l: 1303, e: 1319}
-      - {h: "Common pitfalls cross-reference", l: 1320, e: 1329}
-      - {h: "17. Glossary", l: 1330, e: 1347}
-      - {h: "18. Versioning", l: 1348, e: 1366}
-      - {h: "19. Related", l: 1367, e: 1377}
-      - {h: "Issues by phase", l: 1378, e: 1386}
-  - path: "docs/MEMORY_TRUST_BASELINE.md"
-    title: "Memory Trust Baseline Classification"
-    description: ""
-    category: docs
-    scope: docs
-    size: 9001
-    tags: [docs,memory]
-    sections:
-      - {h: "1. Purpose", l: 11, e: 21}
-      - {h: "2. Methodology", l: 22, e: 43}
-      - {h: "3. Per-File Decision Table", l: 44, e: 65}
-      - {h: "4. Distribution Summary", l: 66, e: 77}
-      - {h: "5. Injection-Flagged Files (Confirmation)", l: 78, e: 99}
-      - {h: "6. Follow-Up", l: 100, e: 114}
-      - {h: "7. Application", l: 115, e: 134}
-      - {h: "8. Runtime Owner Identity (OWNER_EMAILS)", l: 135, e: 159}
-      - {h: "9. Cross-References", l: 160, e: 178}
-      - {h: "10. Change Log", l: 179, e: 180}
-      - {h: "v1.0.0 -- 2026-05-01", l: 181, e: 186}
-  - path: "docs/MEMORY_TRUST_MODEL.md"
-    title: "Memory Trust Model"
-    description: ""
-    category: docs
-    scope: docs
-    size: 27779
-    tags: [docs,memory]
-    sections:
-      - {h: "Table of Contents", l: 9, e: 23}
-      - {h: "1. Purpose", l: 24, e: 50}
-      - {h: "In scope", l: 51, e: 62}
-      - {h: "Out of scope", l: 63, e: 73}
-      - {h: "2. Tier Definitions", l: 74, e: 84}
-      - {h: "`verified`", l: 85, e: 102}
-      - {h: "`inferred`", l: 103, e: 118}
-      - {h: "`quarantined`", l: 119, e: 139}
-      - {h: "3. State Transitions", l: 140, e: 145}
-      - {h: "State diagram (ASCII)", l: 146, e: 172}
-      - {h: "Transition rules", l: 173, e: 184}
-      - {h: "Forbidden transitions", l: 185, e: 200}
-      - {h: "4. Lifecycle Rules", l: 201, e: 205}
-      - {h: "Inferred observation period (7 days)", l: 206, e: 221}
-      - {h: "Verified staleness threshold (90 days)", l: 222, e: 238}
-      - {h: "Quarantine retention (90 days, then archive candidate)", l: 239, e: 255}
-      - {h: "Summary of temporal thresholds", l: 256, e: 265}
-      - {h: "5. Auto-Application Matrix", l: 266, e: 277}
-      - {h: "Definitions", l: 278, e: 285}
-      - {h: "`verified` row", l: 286, e: 291}
-      - {h: "`inferred` row", l: 292, e: 307}
-      - {h: "`quarantined` row", l: 308, e: 315}
-      - {h: "6. Operator Actions", l: 316, e: 320}
-      - {h: "Promote (`inferred` → `verified`)", l: 321, e: 334}
-      - {h: "Demote (`verified | inferred` → `quarantined`)", l: 335, e: 351}
-      - {h: "Restore (`quarantined` → `verified`)", l: 352, e: 367}
-      - {h: "Actions explicitly NOT in v1.0.0", l: 368, e: 384}
-      - {h: "7. Frontmatter Representation", l: 385, e: 391}
-      - {h: "Fields", l: 392, e: 399}
-      - {h: "`trust-level`", l: 400, e: 410}
-      - {h: "`last-verified`", l: 411, e: 421}
-      - {h: "`created-at`", l: 422, e: 429}
-      - {h: "Example", l: 430, e: 452}
-      - {h: "8. Storage Layout", l: 453, e: 470}
-      - {h: "Rules", l: 471, e: 494}
-      - {h: "Recovery", l: 495, e: 506}
-      - {h: "Implementation", l: 507, e: 530}
-      - {h: "Quarantine retention markers", l: 531, e: 540}
-      - {h: "9. Migration of Existing Memories", l: 541, e: 549}
-      - {h: "Default tier by `type`", l: 550, e: 558}
-      - {h: "Conservative-default rule", l: 559, e: 576}
-      - {h: "Initial frontmatter values on backfill", l: 577, e: 588}
-      - {h: "Baseline target verdicts", l: 589, e: 598}
-      - {h: "10. Versioning", l: 599, e: 600}
-      - {h: "Spec version", l: 601, e: 615}
-      - {h: "Compatibility with `MEMORY_VALIDATION_SPEC.md`", l: 616, e: 630}
-      - {h: "Change log", l: 631, e: 632}
-      - {h: "v1.0.0 — 2026-05-01", l: 633, e: 649}
-  - path: "docs/MEMORY_VALIDATION_SPEC.md"
-    title: "Memory Validation Specification"
-    description: ""
-    category: docs
-    scope: docs
-    size: 24227
-    tags: [ci,docs,memory]
-    sections:
-      - {h: "Table of Contents", l: 9, e: 23}
-      - {h: "1. Purpose and Scope", l: 24, e: 29}
-      - {h: "In scope", l: 30, e: 38}
-      - {h: "Out of scope", l: 39, e: 45}
-      - {h: "Corrections from earlier design", l: 46, e: 53}
-      - {h: "2. File Location and Naming", l: 54, e: 67}
-      - {h: "Filename pattern (REQUIRED)", l: 68, e: 95}
-      - {h: "Correction note (§3.1)", l: 96, e: 104}
-      - {h: "3. Frontmatter Schema", l: 105, e: 108}
-      - {h: "Required fields", l: 109, e: 131}
-      - {h: "Recommended fields (Phase 2 backfill)", l: 132, e: 144}
-      - {h: "Minimal valid example", l: 145, e: 157}
-      - {h: "Full example with recommended fields", l: 158, e: 176}
-      - {h: "4. Field Semantics", l: 177, e: 178}
-      - {h: "`name`", l: 179, e: 187}
-      - {h: "`description`", l: 188, e: 196}
-      - {h: "`type`", l: 197, e: 208}
-      - {h: "`source-machine`", l: 209, e: 215}
-      - {h: "`created-at`", l: 216, e: 223}
-      - {h: "`trust-level`", l: 224, e: 247}
-      - {h: "`last-verified`", l: 248, e: 256}
-      - {h: "5. Body Content Rules", l: 257, e: 260}
-      - {h: "Length bounds", l: 261, e: 267}
-      - {h: "Structural markers for `feedback` and `project` types", l: 268, e: 288}
-      - {h: "Frontmatter-only files", l: 289, e: 293}
-      - {h: "Secret-shaped strings in body", l: 294, e: 306}
-      - {h: "6. Owner Identity Allowlist", l: 307, e: 312}
-      - {h: "Recognized owner email patterns", l: 313, e: 337}
-      - {h: "Correction note (§3.2)", l: 338, e: 344}
-      - {h: "Recognized owner paths", l: 345, e: 353}
-      - {h: "Token patterns that always trigger findings", l: 354, e: 370}
-      - {h: "7. Validator Exit-Code Contract", l: 371, e: 377}
-      - {h: "Full exit-code table", l: 378, e: 391}
-      - {h: "Usage code", l: 392, e: 396}
-      - {h: "`--all` mode", l: 397, e: 402}
-      - {h: "Distinction between exit 1 and exit 2 in `validate.sh`", l: 403, e: 415}
-      - {h: "`injection-check.sh` never blocks", l: 416, e: 425}
-      - {h: "8. Bash Compatibility Constraints", l: 426, e: 434}
-      - {h: "Empty-array guards", l: 435, e: 456}
-      - {h: "BASH_REMATCH save-then-use pattern", l: 457, e: 476}
-      - {h: "`wc -l` output normalization", l: 477, e: 496}
-      - {h: "Correction note (§3.3 and §3.4)", l: 497, e: 508}
-      - {h: "9. Baseline Behavior Expectation", l: 509, e: 519}
-      - {h: "validate.sh --all", l: 520, e: 536}
-      - {h: "secret-check.sh --all", l: 537, e: 549}
-      - {h: "injection-check.sh --all", l: 550, e: 571}
-      - {h: "How to verify", l: 572, e: 585}
-      - {h: "10. Versioning", l: 586, e: 587}
-      - {h: "Spec version", l: 588, e: 600}
-      - {h: "Change log", l: 601, e: 602}
-      - {h: "v1.2.0 — 2026-10-29", l: 603, e: 612}
-      - {h: "v1.1.0 — 2026-10-29", l: 613, e: 618}
-      - {h: "v1.0.1 — 2026-05-01", l: 619, e: 636}
-      - {h: "v1.0.0 — 2026-05-01", l: 637, e: 654}
   - path: "docs/PLUGIN_BUILD.md"
     title: "Plugin Build Policy"
     description: ""
@@ -713,26 +355,6 @@ documents:
       - {h: "Low Impact (Not Recommended)", l: 187, e: 194}
       - {h: "Already Optimized", l: 195, e: 204}
       - {h: "Key Findings", l: 205, e: 217}
-  - path: "docs/SSH_COMMIT_SIGNING.md"
-    title: "SSH Commit Signing for claude-memory"
-    description: ""
-    category: docs
-    scope: docs
-    size: 7085
-    tags: [commit,docs,memory]
-    sections:
-      - {h: "Why SSH signing (not GPG)", l: 13, e: 22}
-      - {h: "Per-machine setup (one-shot)", l: 23, e: 26}
-      - {h: "Automated path", l: 27, e: 57}
-      - {h: "Manual path", l: 58, e: 82}
-      - {h: "Register the key on GitHub (manual)", l: 83, e: 97}
-      - {h: "Verification", l: 98, e: 119}
-      - {h: "Branch protection (repository owner only)", l: 120, e: 151}
-      - {h: "Multi-machine workflow", l: 152, e: 170}
-      - {h: "Rotation (planned key replacement)", l: 171, e: 182}
-      - {h: "Compromise (urgent)", l: 183, e: 195}
-      - {h: "Edge cases", l: 196, e: 205}
-      - {h: "References", l: 206, e: 210}
   - path: "docs/SUPPLY_CHAIN.md"
     title: "Supply-Chain Integrity Policy"
     description: ""
@@ -756,70 +378,11 @@ documents:
     description: ""
     category: docs
     scope: docs
-    size: 37093
+    size: 6417
     tags: [docs,memory]
     sections:
-      - {h: "Table of Contents", l: 11, e: 30}
-      - {h: "1. Purpose and Scope", l: 31, e: 39}
-      - {h: "In scope", l: 40, e: 57}
-      - {h: "Out of scope", l: 58, e: 68}
-      - {h: "Authoritative references", l: 69, e: 78}
-      - {h: "2. Assets", l: 79, e: 93}
-      - {h: "3. Adversary and Failure Models", l: 94, e: 110}
-      - {h: "4. Defense Layers Overview", l: 111, e: 122}
-      - {h: "Orthogonal layers", l: 123, e: 136}
-      - {h: "5. Threat R1 — Sync Silent Failure", l: 137, e: 138}
-      - {h: "Threat description", l: 139, e: 144}
-      - {h: "Likelihood / Impact", l: 145, e: 154}
-      - {h: "Attack surface", l: 155, e: 165}
-      - {h: "Detection layer", l: 166, e: 173}
-      - {h: "Mitigation", l: 174, e: 184}
-      - {h: "Residual risk", l: 185, e: 197}
-      - {h: "6. Threat R2 — Contaminated Memory Propagation", l: 198, e: 199}
-      - {h: "Threat description", l: 200, e: 207}
-      - {h: "Likelihood / Impact", l: 208, e: 216}
-      - {h: "Attack surface", l: 217, e: 225}
-      - {h: "Detection layer", l: 226, e: 239}
-      - {h: "Mitigation", l: 240, e: 252}
-      - {h: "Residual risk", l: 253, e: 269}
-      - {h: "7. Threat R3 — SSH Signing Key Loss", l: 270, e: 271}
-      - {h: "Threat description", l: 272, e: 278}
-      - {h: "Likelihood / Impact", l: 279, e: 289}
-      - {h: "Attack surface", l: 290, e: 295}
-      - {h: "Detection layer", l: 296, e: 304}
-      - {h: "Mitigation", l: 305, e: 317}
-      - {h: "Residual risk", l: 318, e: 330}
-      - {h: "8. Threat R4 — Audit Findings Overload", l: 331, e: 332}
-      - {h: "Threat description", l: 333, e: 341}
-      - {h: "Likelihood / Impact", l: 342, e: 349}
-      - {h: "Attack surface", l: 350, e: 358}
-      - {h: "Detection layer", l: 359, e: 364}
-      - {h: "Mitigation", l: 365, e: 375}
-      - {h: "Residual risk", l: 376, e: 386}
-      - {h: "9. Threat R5 — Backfill Destroys Data", l: 387, e: 388}
-      - {h: "Threat description", l: 389, e: 395}
-      - {h: "Likelihood / Impact", l: 396, e: 403}
-      - {h: "Attack surface", l: 404, e: 410}
-      - {h: "Detection layer", l: 411, e: 419}
-      - {h: "Mitigation", l: 420, e: 430}
-      - {h: "Residual risk", l: 431, e: 441}
-      - {h: "10. Threat R6 — Validator False-Positives", l: 442, e: 443}
-      - {h: "Threat description", l: 444, e: 451}
-      - {h: "Likelihood / Impact", l: 452, e: 459}
-      - {h: "Attack surface", l: 460, e: 468}
-      - {h: "Detection layer", l: 469, e: 476}
-      - {h: "Mitigation", l: 477, e: 490}
-      - {h: "Residual risk", l: 491, e: 502}
-      - {h: "11. Threat R7 — GitHub Outage / Repo Loss", l: 503, e: 504}
-      - {h: "Threat description", l: 505, e: 510}
-      - {h: "Likelihood / Impact", l: 511, e: 517}
-      - {h: "Attack surface", l: 518, e: 526}
-      - {h: "Detection layer", l: 527, e: 533}
-      - {h: "Mitigation", l: 534, e: 546}
-      - {h: "Residual risk", l: 547, e: 557}
-      - {h: "12. Residual Risks", l: 558, e: 581}
-      - {h: "13. Versioning", l: 582, e: 637}
-      - {h: "Cross-references", l: 638, e: 646}
+      - {h: "Appendix A — Command Guards on Codex CLI", l: 12, e: 32}
+      - {h: "Appendix B — Guard ask mode", l: 33, e: 47}
   - path: "docs/TOKEN_OPTIMIZATION.md"
     title: "Token Optimization Guide"
     description: ""
@@ -1831,13 +1394,13 @@ documents:
     description: ""
     category: config
     scope: global
-    size: 2444
+    size: 2242
     tags: [config,global]
     sections:
       - {h: "Core Settings", l: 5, e: 10}
       - {h: "Always-on Invariants (Claude Code)", l: 11, e: 16}
-      - {h: "Routing", l: 17, e: 26}
-      - {h: "Skill Aliases", l: 27, e: 37}
+      - {h: "Routing", l: 17, e: 24}
+      - {h: "Skill Aliases", l: 25, e: 35}
   - path: "global/VERSION_HISTORY.md"
     title: "Global Configuration Version History"
     description: ""
@@ -2762,35 +2325,6 @@ documents:
       - {h: "Claim race handling", l: 198, e: 207}
       - {h: "Failure policy", l: 208, e: 220}
       - {h: "Scope boundary", l: 221, e: 227}
-  - path: "global/skills/_internal/memory-review/SKILL.md"
-    title: "/memory-review — Interactive Memory Triage"
-    description: ""
-    category: skill
-    scope: global
-    size: 10866
-    tags: [global,memory,skill]
-    sections:
-      - {h: "Usage", l: 25, e: 33}
-      - {h: "Arguments", l: 34, e: 51}
-      - {h: "Procedure", l: 52, e: 57}
-      - {h: "1. Locate the audit report", l: 58, e: 86}
-      - {h: "2. Parse sections", l: 87, e: 112}
-      - {h: "3. Walk entries", l: 113, e: 137}
-      - {h: "4. Apply the user's choice", l: 138, e: 142}
-      - {h: "`y` — verify", l: 143, e: 167}
-      - {h: "`n` — quarantine", l: 168, e: 179}
-      - {h: "`e` — edit", l: 180, e: 205}
-      - {h: "`s` — skip", l: 206, e: 209}
-      - {h: "`q` — quit", l: 210, e: 213}
-      - {h: "5. Summary", l: 214, e: 240}
-      - {h: "Output formatting", l: 241, e: 247}
-      - {h: "Edge cases", l: 248, e: 262}
-      - {h: "Halt conditions", l: 263, e: 272}
-      - {h: "State and side effects", l: 273, e: 281}
-      - {h: "External dependencies", l: 282, e: 293}
-      - {h: "Frontmatter rationale", l: 294, e: 302}
-      - {h: "Future work (not in this skill)", l: 303, e: 310}
-      - {h: "Cross-references", l: 311, e: 317}
   - path: "global/skills/_internal/pr-work/SKILL.md"
     title: "ref_docs keys:"
     description: ""

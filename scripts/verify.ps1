@@ -706,7 +706,6 @@ function Test-SyncSettings {
         Copy-Item -LiteralPath $Source -Destination $expected -Force -ErrorAction Stop
         & {
             . (Join-Path $ScriptDir 'install-manifest.ps1')
-            Remove-MemoryHooksUnlessSynced -SettingsPath $expected -ClaudeDir (Split-Path -Parent $Destination) | Out-Null
             Set-GuardAskMode -SettingsPath $expected -Mode (Get-GuardAskModeOfSettings -Path $Destination)
         }
         $Source = $expected

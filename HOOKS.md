@@ -888,16 +888,12 @@ this catalog for the canonical hook inventory.
 |---|---|---|
 | [`bash-guard-dispatcher.sh`](#bash-guard-dispatcher) | PreToolUse (Bash) | dispatcher stage |
 | [`dangerous-command-guard.sh`](#dangerous-command-guard) | PreToolUse (Bash) | yes |
-| [`edit-guard-dispatcher.sh`](#edit-guard-dispatcher) | PreToolUse (Edit|Write) | dispatcher twin |
-| [`memory-access-logger.sh`](#memory-access-logger) | PostToolUse (Read) | yes |
-| [`memory-integrity-check.sh`](#memory-integrity-check) | SessionStart (sync) | yes |
-| [`memory-write-guard.sh`](#memory-write-guard) | PreToolUse (Edit|Write) | yes |
 | [`merge-gate-guard.sh`](#merge-gate-guard) | PreToolUse (Bash) | yes |
 | [`prune-permission-rules.sh`](#prune-permission-rules) | SessionEnd | yes |
 
-_Total: 6 bash hooks, 6 with PowerShell counterparts._
+_Total: 3 bash hooks, 3 with PowerShell counterparts._
 
-_Dispatcher scripts, not counted as hooks: 2._
+_Dispatcher scripts, not counted as hooks: 1._
 
 ### Hook Details
 
@@ -936,75 +932,6 @@ Denies irreversible shell operations and asks before destructive local ones.
 | PowerShell counterpart | present (`dangerous-command-guard.ps1`) |
 | Source | `adapters/claude/hooks/dangerous-command-guard.sh` |
 | Core guard | `core/guards/dangerous-command-guard.sh` |
-
-### edit-guard-dispatcher
-
-_File:_ `edit-guard-dispatcher.sh`
-
-_Anchor:_ `#edit-guard-dispatcher`
-
-Runs the guards of the Edit|Write routing table on POSIX, as the twin of edit-guard-dispatcher.ps1.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Edit|Write) |
-| Trigger / Matcher | Edit|Write |
-| Exit codes | 0 (always - the decision travels in the JSON payload) |
-| Response format | hookSpecificOutput with hookEventName |
-| Fail policy | fail-open with a diagnostic, as memory-write-guard (#521) |
-| PowerShell counterpart | twin: `edit-guard-dispatcher.ps1` is the same dispatcher for Windows |
-| Source | `adapters/claude/hooks/edit-guard-dispatcher.sh` |
-
-### memory-access-logger
-
-_File:_ `memory-access-logger.sh`
-
-_Anchor:_ `#memory-access-logger`
-
-Logs Claude Code Read tool calls targeting memory files (path only).
-
-| Field | Value |
-|---|---|
-| Hook Type | PostToolUse (Read) |
-| Trigger / Matcher | Read |
-| Exit codes | 0 (always — this is a passive logger; failure must NOT affect tool flow) |
-| Response format | empty stdout (PostToolUse cannot influence the past tool call) |
-| PowerShell counterpart | present (`memory-access-logger.ps1`) |
-| Source | `adapters/claude/hooks/memory-access-logger.sh` |
-
-### memory-integrity-check
-
-_File:_ `memory-integrity-check.sh`
-
-_Anchor:_ `#memory-integrity-check`
-
-Prints a brief memory health summary at SessionStart. Reads ~/.claude/memory-shared/ metadata only -- no network, no validators.
-
-| Field | Value |
-|---|---|
-| Hook Type | SessionStart (sync) |
-| Trigger / Matcher | sync |
-| Exit codes | 0 always (SessionStart must never block the session) |
-| Response format | — |
-| PowerShell counterpart | present (`memory-integrity-check.ps1`) |
-| Source | `adapters/claude/hooks/memory-integrity-check.sh` |
-
-### memory-write-guard
-
-_File:_ `memory-write-guard.sh`
-
-_Anchor:_ `#memory-write-guard`
-
-Validates Claude Code Edit/Write tool calls targeting memory files BEFORE disk write.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Edit|Write) |
-| Trigger / Matcher | Edit|Write |
-| Exit codes | 0 (always — decision is encoded in JSON response) |
-| Response format | hookSpecificOutput with hookEventName "PreToolUse" |
-| PowerShell counterpart | present (`memory-write-guard.ps1`) |
-| Source | `adapters/claude/hooks/memory-write-guard.sh` |
 
 ### merge-gate-guard
 

@@ -37,7 +37,7 @@ ISSUE_COUNT = re.compile(
 GLOBAL_BEFORE = {
     "branch-cleanup", "ci-fix", "doc-index", "doc-review",
     "harness", "implement-all-levels", "issue-create",
-    "issue-work", "memory-review", "pr-work", "preflight", "release", "research",
+    "issue-work", "pr-work", "preflight", "release", "research",
     "sonar-fix",
 }
 PROJECT_BEFORE = {

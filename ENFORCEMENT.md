@@ -27,7 +27,6 @@ The four command guards (`dangerous-command-guard`, `merge-gate-guard`, and on W
 | `cat .env`, `grep AWS_ ~/.aws/credentials`, `cat ~/.netrc` via Bash | Bash sandbox read-deny of the same files (macOS, Linux; see [Secrets outside the working directory](#secrets-outside-the-working-directory)); `bash-sensitive-read-guard` in the Windows Bash dispatcher | Read denied | Use a non-secret config; if you really need it, ask the user out-of-band |
 | `echo $API_KEY`, `printenv GITHUB_TOKEN` via Bash on Windows | `shell-env-secret-guard` in the Windows Bash dispatcher | Denied (a bare `env` dump only warns) | Reference the variable name, not its value |
 | `Edit`/`Write` on a file you have not yet `Read` | Native Edit/Write tool contract | Tool error | Call `Read` on the exact path, then retry |
-| Edit/Write under `~/.claude/memory-shared/memories/` | `memory-write-guard` (PreToolUse) | Denied when the structure, secret or owner check fails | Fix the memory file; see `docs/MEMORY_VALIDATION_SPEC.md` |
 | `git commit -m "..."` in a repository with the git hooks installed | `commit-msg` git hook | Non-Conventional-Commits format, AI/Claude attribution, emojis | Rewrite to `type(scope): description`, drop attribution |
 | `gh pr create --base main` (head is neither `develop` nor `release/*`) | `validate-pr-target.yml` (server-side) | PR auto-closed with a comment | Target `develop` instead |
 
@@ -86,8 +85,8 @@ These run on GitHub Actions and gate the PR independently of the local hooks abo
 ## Fail-policy quick reference
 
 - **Fail-closed**: `dangerous-command-guard` (unparseable input, or a `bash -c` / `eval` payload it cannot inspect), `pre-push`, and on Windows `bash-sensitive-read-guard` and `shell-env-secret-guard`.
-- **Fail-open** (gate is best-effort; transient tooling failures should not block legit work): `merge-gate-guard` (on `gh` errors), `memory-write-guard` (on its own internal failure, #521).
-- **Non-blocking** (informational / lifecycle): `prune-permission-rules`, `memory-integrity-check`, `memory-access-logger`.
+- **Fail-open** (gate is best-effort; transient tooling failures should not block legit work): `merge-gate-guard` (on `gh` errors).
+- **Non-blocking** (informational / lifecycle): `prune-permission-rules`.
 - **Core guard missing** (an install without `~/.claude/hooks/guards/`): the Claude Code entry of `dangerous-command-guard`, `bash-sensitive-read-guard` and `shell-env-secret-guard` denies; the entry of `merge-gate-guard` allows and tells the model the CI gate did not run, as on a `gh` error.
 
 ## Bypass
