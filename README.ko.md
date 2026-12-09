@@ -37,8 +37,6 @@ grep -E "^(name|email):" ~/.claude/git-identity.md
 | 설정 백업 | `./scripts/backup.sh` | `.\scripts\backup.ps1` |
 | 설정 동기화 | `./scripts/sync.sh` | `.\scripts\sync.ps1` |
 | 백업 검증 | `./scripts/verify.sh` | `.\scripts\verify.ps1` |
-| 열린 이슈 일괄 처리 | `./scripts/batch-issue-work.sh <org/repo>` | `.\scripts\batch-issue-work.ps1 -OrgProject <org/repo>` |
-| 실패 PR 일괄 처리 | `./scripts/batch-pr-work.sh <org/repo>` | `.\scripts\batch-pr-work.ps1 -OrgProject <org/repo>` |
 
 상세 시나리오는 [사용 시나리오와 FAQ](docs/guides/USE_CASES.ko.md)를 참조하세요.
 

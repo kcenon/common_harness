@@ -37,8 +37,6 @@ grep -E "^(name|email):" ~/.claude/git-identity.md
 | Backup settings | `./scripts/backup.sh` | `.\scripts\backup.ps1` |
 | Sync settings | `./scripts/sync.sh` | `.\scripts\sync.ps1` |
 | Verify backup | `./scripts/verify.sh` | `.\scripts\verify.ps1` |
-| Batch open issues | `./scripts/batch-issue-work.sh <org/repo>` | `.\scripts\batch-issue-work.ps1 -OrgProject <org/repo>` |
-| Batch failing PRs | `./scripts/batch-pr-work.sh <org/repo>` | `.\scripts\batch-pr-work.ps1 -OrgProject <org/repo>` |
 
 For detailed scenarios, see [Use Cases and FAQ](docs/guides/USE_CASES.md).
 

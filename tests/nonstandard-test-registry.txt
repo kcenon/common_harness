@@ -21,10 +21,6 @@
 
 tests/scripts/lib/ci-wiring-lib.sh	helper	Shared CI-wiring detection library sourced by test-ci-wiring.sh (#823) and test-nonstandard-test-wiring.sh (#833); not a standalone test entrypoint.
 tests/scripts/lib/mktemp-sandbox-shim.sh	helper	Stand-in for mktemp that fails like a sandbox allowing writes under TMPDIR only; copied onto PATH by the install and verify suites (#1056); not a standalone test entrypoint.
-tests/batch_drift_benchmark/aggregate-results.sh	helper	Result-aggregation library sourced by test-aggregate-results.sh; not a standalone test entrypoint.
-tests/batch_drift_benchmark/extractors.sh	helper	Metric-extraction library sourced by test-extractors.sh; not a standalone test entrypoint.
-tests/batch_drift_benchmark/run-benchmark.sh	helper	Benchmark orchestrator exercised by test-run-benchmark.sh and run manually; not a CI test entrypoint.
-tests/batch_drift_benchmark/seed-scratch-repo.sh	helper	Scratch-repo seeding helper exercised by test-seed-scratch-repo.sh; not a standalone test entrypoint.
 tests/issue-work/fake-gh.sh	helper	Fake gh shim sourced by the issue-work unit suites; not a standalone test entrypoint.
 tests/issue-work/fake-gh.ps1	helper	Fake gh shim used by the issue-work PowerShell suites via GH_BIN; not a standalone test entrypoint.
 tests/plugin/smoke-test.ps1	manual	PowerShell sibling of smoke-test.sh; exercised only on a native Windows runner, which PR CI does not currently provision.	Plugin/plugin-lite packaging regressions are not smoke-tested on native Windows in PR CI.	Wire into validate-hooks.yml (or the InstallerFetch matrix) once a Windows runner job is provisioned for plugin packaging.

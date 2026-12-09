@@ -81,7 +81,6 @@ These run on GitHub Actions and gate the PR independently of the local hooks abo
 | `validate-hooks-doc.yml` | `HOOKS.md` matches `bash scripts/gen-hooks-md.sh --check` | Yes — fails the PR if hook headers and HOOKS.md drift |
 | `validate-pr-target.yml` | Auto-closes PRs targeting `main` from non-`develop` branches | Yes — server-side close |
 | `validate-skills.yml` | SKILL.md schema and frontmatter | Yes |
-| `batch-drift-regression.yml` | Drift-benchmark regression for batch workflows | Yes |
 | `post-release-develop-reset.yml` | Recreates `develop` from `main` after a release merge | Informational |
 
 ## Fail-policy quick reference

@@ -67,13 +67,10 @@ on:
       - 'tests/scripts/test-migrate-halt-conditions.sh'
       - 'tests/scripts/test-strict-lenient-dispatch.sh'
       - 'tests/scripts/test-workspace-prefix.sh'
-      - 'scripts/fleet_orchestrator/**'
-      - 'tests/fleet_orchestrator/**'
       - 'scripts/token-audit/**'
       - 'tests/scripts/test_token_audit.py'
       - 'docs/design/**'
       - 'docs/tier2-benchmark-results.md'
-      - 'docs/batch-drift-regression.md'
       - 'scripts/validate-adr-headers.sh'
       - 'scripts/extract-doc-description.sh'
       - 'scripts/diff-readme.sh'
@@ -270,17 +267,6 @@ jobs:
 
       - name: Run issue-work pre-PR readiness gate tests (PowerShell)
         run: pwsh -NoProfile -File tests/issue-work/test-pre-pr-gate.ps1
-
-      - name: Install pytest for fleet_orchestrator tests
-        # pytest is already a transitive dep of jsonschema in some envs; pin
-        # explicitly so the runner does not silently fall back to unittest.
-        run: pip install pytest
-
-      - name: Run fleet_orchestrator pytest (#622)
-        # Pins the topk_scorer routing behavior the fleet-orchestrator skill
-        # depends on. Silent breakage here means consumers route work to the
-        # wrong agent type.
-        run: python -m pytest tests/fleet_orchestrator/ -q
 
       - name: Run token-audit tests (#999)
         # Pins how transcript usage is counted: once per request, without

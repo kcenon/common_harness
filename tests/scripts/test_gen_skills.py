@@ -36,7 +36,7 @@ ISSUE_COUNT = re.compile(
 # The skill names a Claude Code install had before #1080.
 GLOBAL_BEFORE = {
     "branch-cleanup", "ci-fix", "doc-index", "doc-review",
-    "fleet-orchestrator", "harness", "implement-all-levels", "issue-create",
+    "harness", "implement-all-levels", "issue-create",
     "issue-work", "memory-review", "pr-work", "preflight", "release", "research",
     "sonar-fix",
 }
