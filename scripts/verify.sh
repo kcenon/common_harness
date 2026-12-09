@@ -816,7 +816,7 @@ else
     check_sync_tree "$BACKUP_DIR/core/guards" "$GLOBAL_DST/hooks/guards" "hooks/guards" top "*.sh"
     check_sync_tree "$BACKUP_DIR/core/guards/lib" "$GLOBAL_DST/hooks/lib" "hooks/lib" top "*.sh"
 fi
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     if [ -f "$BACKUP_DIR/hooks/lib/$lib" ]; then
         check_sync "$BACKUP_DIR/hooks/lib/$lib" "$GLOBAL_DST/hooks/lib/$lib" "hooks/lib/$lib"
     fi

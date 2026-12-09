@@ -108,7 +108,7 @@ class CommittedTreeTests(unittest.TestCase):
         # apply the rule to different files. Read without the generator's
         # parser, so a parser bug cannot hide itself.
         rules = rule_files()
-        self.assertGreaterEqual(len(rules), 20)
+        self.assertGreaterEqual(len(rules), 16)
         for rel in gen.INSTRUCTION_FILES:
             rows = section_rows((REPO / rel).read_text(encoding="utf-8"))
             self.assertEqual(len(rows), len(rules), rel)

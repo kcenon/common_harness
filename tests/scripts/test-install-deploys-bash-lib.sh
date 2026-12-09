@@ -48,7 +48,7 @@ fail() {
 # ---------------------------------------------------------------------------
 echo "=== Source libs in repo-root hooks/lib/ ==="
 
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     src="$REPO_ROOT/hooks/lib/$lib"
     if [ ! -f "$src" ]; then
         fail "$lib missing from repo hooks/lib/"
@@ -84,7 +84,7 @@ else
     pass "install.sh references \$BACKUP_DIR/hooks/lib"
 fi
 
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     if grep -q "$lib" "$INSTALL_SH"; then
         pass "install.sh deploys $lib"
     else
@@ -107,7 +107,7 @@ else
     pass "install.ps1 references repo-root hooks/lib"
 fi
 
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     if grep -q "$lib" "$INSTALL_PS1"; then
         pass "install.ps1 deploys $lib"
     else
@@ -149,7 +149,7 @@ BACKUP_DIR="$REPO_ROOT"
 HOME="$HOME_TMP"
 if [ -d "$BACKUP_DIR/hooks/lib" ]; then
     ensure_dir "$HOME/.claude/hooks/lib"
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         if [ -f "$BACKUP_DIR/hooks/lib/$lib" ]; then
             cp "$BACKUP_DIR/hooks/lib/$lib" "$HOME/.claude/hooks/lib/"
             chmod +x "$HOME/.claude/hooks/lib/$lib"
@@ -157,7 +157,7 @@ if [ -d "$BACKUP_DIR/hooks/lib" ]; then
     done
 fi
 
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     deployed="$HOME/.claude/hooks/lib/$lib"
     if [ ! -f "$deployed" ]; then
         fail "$lib not deployed to temp \$HOME"

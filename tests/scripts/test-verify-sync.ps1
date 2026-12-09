@@ -97,7 +97,7 @@ try {
         Copy-Item -Destination (Join-Path $claude 'hooks' 'guards')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards' 'lib') -File |
         Copy-Item -Destination (Join-Path $claude 'hooks' 'lib')
-    foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+    foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot 'hooks' 'lib' $lib) -Destination (Join-Path $claude 'hooks' 'lib' $lib)
     }
 

@@ -35,10 +35,10 @@ ISSUE_COUNT = re.compile(
 
 # The skill names a Claude Code install had before #1080.
 GLOBAL_BEFORE = {
-    "branch-cleanup", "ci-fix", "doc-index", "doc-review", "evidence-pack",
+    "branch-cleanup", "ci-fix", "doc-index", "doc-review",
     "fleet-orchestrator", "harness", "implement-all-levels", "issue-create",
     "issue-work", "memory-review", "pr-work", "preflight", "release", "research",
-    "risk-control", "sonar-fix", "soup-inventory", "traceability",
+    "sonar-fix",
 }
 PROJECT_BEFORE = {
     "api-design", "ci-debugging", "code-quality", "coding-guidelines", "doc-update",
@@ -107,7 +107,7 @@ class CommittedTreeTests(unittest.TestCase):
         # ~/.claude path, CLAUDE.md, /loop) in a skill every agent reads.
         # Counted with the pattern of #1080, not the generator's list.
         skills = sorted((REPO / gen.SHARED_DIR).glob("*/SKILL.md"))
-        self.assertEqual(len(skills), 27)
+        self.assertEqual(len(skills), 23)
         for path in skills:
             self.assertEqual(ISSUE_COUNT.findall(body_of(path)), [],
                              path.relative_to(REPO).as_posix())
