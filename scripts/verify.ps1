@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 # Common Harness Verification Tool
 # =======================================
@@ -871,7 +871,7 @@ Test-SyncTree -SourceDir $coreGuardsDir -DestDir (Join-Path $GlobalDst 'hooks' '
     -LabelPrefix 'hooks/guards' -Filters $guardFilters
 Test-SyncTree -SourceDir (Join-Path $coreGuardsDir 'lib') -DestDir (Join-Path $GlobalDst 'hooks' 'lib') `
     -LabelPrefix 'hooks/lib' -Filters $guardFilters
-foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh')) {
     $src = Join-Path $BackupDir 'hooks' 'lib' $lib
     if (Test-Path -LiteralPath $src -PathType Leaf) {
         Test-SyncFile -Source $src -Destination (Join-Path $GlobalDst 'hooks' 'lib' $lib) -Label "hooks/lib/$lib"

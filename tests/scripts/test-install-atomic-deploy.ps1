@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
     Regression test for scripts/install.ps1 settings/hooks atomic deployment (#813).
@@ -86,7 +86,7 @@ function New-Fixture {
     foreach ($name in @('tokenize-shell.sh', 'timeout-wrapper.sh')) {
         Set-Content -LiteralPath (Join-Path $guardsLib $name) -Value "#!/bin/sh`nreturn 0 2>/dev/null || exit 0`n" -NoNewline
     }
-    foreach ($name in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+    foreach ($name in @('validate-commit-message.sh', 'validate-language.sh')) {
         Set-Content -LiteralPath (Join-Path $sharedLib $name) -Value "#!/bin/sh`nreturn 0 2>/dev/null || exit 0`n" -NoNewline
     }
 }
@@ -167,7 +167,7 @@ try {
         'hook lib deployed'
     Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'CommonHelpers.psm1')) `
         'PowerShell hook module deployed'
-    Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'validate-traceability.sh')) `
+    Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'validate-language.sh')) `
         'shared validator lib deployed'
     $settingsJson = Get-Content -Raw -LiteralPath (Join-Path $successClaude 'settings.json') | ConvertFrom-Json
     Assert-True ($settingsJson.language -eq 'english') 'staged settings receive agent language update'

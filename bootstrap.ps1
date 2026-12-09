@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 # Common Harness Bootstrap Script
 # ======================================
@@ -288,8 +288,7 @@ function Deploy-BootstrapHooks {
         $hooksLibDst = Join-Path $hooksDst 'lib'
         Copy-BootstrapHookFiles -SourceDir $sharedLibSrc -DestinationDir $hooksLibDst -Filters @(
             'validate-commit-message.sh',
-            'validate-language.sh',
-            'validate-traceability.sh'
+            'validate-language.sh'
         ) -KeyPrefix 'hooks/lib'
     }
 
@@ -297,8 +296,7 @@ function Deploy-BootstrapHooks {
         'tokenize-shell.sh',
         'timeout-wrapper.sh',
         'validate-commit-message.sh',
-        'validate-language.sh',
-        'validate-traceability.sh'
+        'validate-language.sh'
     )
     foreach ($lib in $requiredLibs) {
         if (-not (Test-Path -LiteralPath (Join-Path $hooksDst 'lib' $lib) -PathType Leaf)) {

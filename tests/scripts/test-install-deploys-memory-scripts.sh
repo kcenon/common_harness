@@ -99,7 +99,7 @@ make_fixture() {
     for lib in tokenize-shell.sh timeout-wrapper.sh; do
         printf '%s\n' '#!/bin/sh' 'return 0 2>/dev/null || exit 0' > "$fixture/core/guards/lib/$lib"
     done
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         printf '%s\n' '#!/bin/sh' 'return 0 2>/dev/null || exit 0' > "$fixture/hooks/lib/$lib"
     done
 }

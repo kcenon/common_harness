@@ -59,7 +59,7 @@ SH
 return 0 2>/dev/null || exit 0
 SH
     done
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         cat > "$fixture/hooks/lib/$lib" <<'SH'
 #!/bin/sh
 return 0 2>/dev/null || exit 0

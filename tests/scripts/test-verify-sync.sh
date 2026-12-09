@@ -74,7 +74,7 @@ done
 for f in "$REPO_ROOT"/core/guards/lib/*; do
     if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/lib/"; fi
 done
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     cp "$REPO_ROOT/hooks/lib/$lib" "$CLAUDE/hooks/lib/"
 done
 # Memory sync scripts and validators: install.sh / bootstrap.sh only (#958).

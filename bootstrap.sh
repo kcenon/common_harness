@@ -368,7 +368,7 @@ deploy_bootstrap_hooks() {
     # 공유 검증 라이브러리 설치. 이를 쓰던 PreToolUse 가드는 #964에서 제거되었지만
     # scripts/install.sh와 같은 런타임 계약을 유지한다.
     if [ -d "$shared_lib_src" ]; then
-        for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+        for lib in validate-commit-message.sh validate-language.sh; do
             if [ -f "$shared_lib_src/$lib" ]; then
                 copy_bootstrap_files "$shared_lib_src" "$hooks_dst/lib" "$lib" 1 "hooks/lib" || return 1
             fi
@@ -379,8 +379,7 @@ deploy_bootstrap_hooks() {
         tokenize-shell.sh \
         timeout-wrapper.sh \
         validate-commit-message.sh \
-        validate-language.sh \
-        validate-traceability.sh; do
+        validate-language.sh; do
         if [ ! -f "$hooks_dst/lib/$lib" ]; then
             echo "required hook runtime library missing after deploy: hooks/lib/$lib" >&2
             return 1

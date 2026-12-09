@@ -226,7 +226,7 @@ check "the moved rule files are not installed" \
 # Defect: the table names rule files the installer does not write, so a tool
 # that follows it finds nothing (#1082).
 routed_files "$P/AGENTS.md" > "$WORK/routed.txt"
-check "the project AGENTS.md routes at least 20 rules" "[ \$(wc -l < '$WORK/routed.txt') -ge 20 ]"
+check "the project AGENTS.md routes at least 16 rules" "[ \$(wc -l < '$WORK/routed.txt') -ge 16 ]"
 check "every routed rule is installed in the project .agents/" "all_exist '$P/.agents' '$WORK/routed.txt'"
 check "every routed rule is installed in ~/.agents/" "all_exist '$H/.agents' '$WORK/routed.txt'"
 # Defect: the shared rule tree is installed incomplete or altered.

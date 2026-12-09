@@ -1,4 +1,4 @@
-# Common Harness Auto-Installer (PowerShell)
+﻿# Common Harness Auto-Installer (PowerShell)
 # =================================================
 # Installs backed up CLAUDE.md settings to a new Windows system
 # Requires: PowerShell 7+ (pwsh). Not optional -- this script uses the
@@ -151,8 +151,7 @@ function Deploy-InstallHooks {
         $hooksLibDir = Join-Path $hooksDir 'lib'
         Copy-InstallHookFiles -SourceDir $sharedLibSource -DestinationDir $hooksLibDir -Filters @(
             'validate-commit-message.sh',
-            'validate-language.sh',
-            'validate-traceability.sh'
+            'validate-language.sh'
         ) -KeyPrefix 'hooks/lib'
     }
 
@@ -161,8 +160,7 @@ function Deploy-InstallHooks {
         'timeout-wrapper.sh',
         'CommonHelpers.psm1',
         'validate-commit-message.sh',
-        'validate-language.sh',
-        'validate-traceability.sh'
+        'validate-language.sh'
     )
     foreach ($lib in $requiredLibs) {
         if (-not (Test-Path -LiteralPath (Join-Path $hooksDir 'lib' $lib) -PathType Leaf)) {
