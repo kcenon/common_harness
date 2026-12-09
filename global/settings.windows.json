@@ -7,9 +7,7 @@
   "worktree": {
     "baseRef": "head"
   },
-  "language": "korean",
-  "outputStyle": "Explanatory",
-  "showTurnDuration": true,
+  "language": "english",
   "attribution": {
     "commit": "",
     "pr": ""
@@ -37,24 +35,12 @@
       "allowLocalBinding": true
     }
   },
-  "spinnerVerbs": {
-    "mode": "append",
-    "verbs": [
-      "Analyzing",
-      "Reviewing",
-      "Composing"
-    ]
-  },
   "statusLine": {
     "type": "command",
     "command": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -Command \"& (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.claude\\scripts\\statusline-command.ps1')\"",
     "refreshInterval": 30
   },
-  "alwaysThinkingEnabled": true,
-  "teammateMode": "in-process",
   "autoUpdatesChannel": "latest",
-  "skipDangerousModePermissionPrompt": true,
-  "effortLevel": "high",
   "includeGitInstructions": false,
   "skillListingBudgetFraction": 0.02,
   "disableSkillShellExecution": true,

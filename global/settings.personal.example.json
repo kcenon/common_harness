@@ -1,0 +1,18 @@
+{
+  "$comment": "Optional personal preference overlay for ~/.claude/settings.json. Merge any desired keys into your local ~/.claude/settings.json; reinstalls preserve machine-local keys that are not declared in global/settings.json.",
+  "language": "korean",
+  "outputStyle": "Explanatory",
+  "alwaysThinkingEnabled": true,
+  "effortLevel": "high",
+  "skipDangerousModePermissionPrompt": true,
+  "showTurnDuration": true,
+  "teammateMode": "in-process",
+  "spinnerVerbs": {
+    "mode": "append",
+    "verbs": [
+      "Analyzing",
+      "Reviewing",
+      "Composing"
+    ]
+  }
+}
