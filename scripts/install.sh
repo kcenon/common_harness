@@ -998,9 +998,14 @@ if [ "$INSTALL_TYPE" = "1" ] || [ "$INSTALL_TYPE" = "3" ] || [ "$INSTALL_TYPE" =
     # Claude Code 슬래시 카탈로그에 노출되지 않으며, 글로벌 CLAUDE.md의
     # "Skill Aliases" 키워드 목록에 따라 leading keyword 호출로만 실행된다.
     # `cp -r src/. dst/` 점 트릭으로 _policy.md 같은 루트 레벨 파일까지 복사한다.
-    if [ -d "$BACKUP_DIR/global/skills" ]; then
+    if [ -d "$BACKUP_DIR/core/skills" ]; then
         mkdir -p "$HOME/.claude/skills"
-        manifest_copy_tree "$BACKUP_DIR/global/skills" "$HOME/.claude/skills" "skills"
+        # shellcheck disable=SC1091
+        source "$BACKUP_DIR/scripts/lib/shared-skills.sh"
+        gskills_tmp="$(manifest_mktemp gskills -d)" || error "the global skills could not be staged."
+        stage_claude_skills "$BACKUP_DIR" global "$gskills_tmp"
+        manifest_copy_tree "$gskills_tmp" "$HOME/.claude/skills" "skills"
+        rm -rf "$gskills_tmp"
         skill_count=$(find "$HOME/.claude/skills" -name "SKILL.md" | wc -l | tr -d ' ')
         success "Global Skills (${skill_count}개) 설치 완료!"
     fi
@@ -1142,9 +1147,9 @@ if [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ] || [ "$INSTALL_TYPE" =
     fi
 
     # rules 디렉토리 설치
-    if [ -d "$BACKUP_DIR/project/.claude/rules" ]; then
+    if [ -d "$BACKUP_DIR/core/rules" ] || [ -d "$BACKUP_DIR/adapters/claude/rules" ]; then
         rules_tmp="$(manifest_mktemp rules -d)" || error "the project rules could not be rendered."
-        cp -R "$BACKUP_DIR/project/.claude/rules"/. "$rules_tmp/"
+        stage_claude_rules "$BACKUP_DIR" "$rules_tmp"
         # issue #411: rules/ 안의 .md.tmpl을 정책 phrase로 치환
         render_policy_tmpls_in_dir "$rules_tmp"
         manifest_copy_tree "$rules_tmp" "$PROJECT_DIR/.claude/rules" ".claude/rules"
@@ -1159,8 +1164,11 @@ if [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ] || [ "$INSTALL_TYPE" =
     fi
 
     # Skills 디렉토리 설치
-    if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
-        manifest_copy_tree "$BACKUP_DIR/project/.claude/skills" "$PROJECT_DIR/.claude/skills" ".claude/skills"
+    if [ -d "$BACKUP_DIR/core/skills" ]; then
+        pskills_tmp="$(manifest_mktemp pskills -d)" || error "the project skills could not be staged."
+        stage_claude_skills "$BACKUP_DIR" project "$pskills_tmp"
+        manifest_copy_tree "$pskills_tmp" "$PROJECT_DIR/.claude/skills" ".claude/skills"
+        rm -rf "$pskills_tmp"
         success "Skills 디렉토리 설치 완료!"
     fi
 
@@ -1298,7 +1306,7 @@ if [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ] || [ "$INSTALL_TYPE" =
     echo "    - $PROJECT_DIR/.claude/rules/ (Guidelines)"
     echo "    - $PROJECT_DIR/.claude/reference/ (On-demand reference docs)"
     echo "    - $PROJECT_DIR/.claude/settings.json (권한 설정)"
-    if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
+    if [ -d "$BACKUP_DIR/core/skills" ]; then
         echo "    - $PROJECT_DIR/.claude/skills/ (Skills)"
     fi
     if [ -d "$BACKUP_DIR/project/.claude/commands" ]; then

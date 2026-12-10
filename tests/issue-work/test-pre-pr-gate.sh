@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for global/skills/_internal/issue-work/scripts/pre-pr-gate.sh
+# Test suite for core/skills/issue-work/scripts/pre-pr-gate.sh
 # Run: bash tests/issue-work/test-pre-pr-gate.sh
 #
 # Drives the pre-PR readiness gate (git-state half) against REAL local bare git
@@ -26,7 +26,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
 ROOT_DIR="$PWD"
-GATE="$ROOT_DIR/global/skills/_internal/issue-work/scripts/pre-pr-gate.sh"
+GATE="$ROOT_DIR/core/skills/issue-work/scripts/pre-pr-gate.sh"
 
 PASS=0
 FAIL=0

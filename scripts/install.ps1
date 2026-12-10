@@ -960,16 +960,21 @@ if ($installType -eq '1' -or $installType -eq '3' -or $installType -eq '5') {
     # Claude Code 슬래시 카탈로그에 노출되지 않으며, 글로벌 CLAUDE.md의
     # "Skill Aliases" 키워드 목록에 따라 leading keyword 호출로만 실행된다.
     # `Copy-Item -Path "$src\*"` 패턴으로 _policy.md 같은 루트 레벨 파일까지 복사한다.
-    $skillsSource = Join-Path $BackupDir "global/skills"
-    if (Test-Path $skillsSource) {
+    $coreSkillsSource = Join-Path $BackupDir "core/skills"
+    if (Test-Path $coreSkillsSource) {
+        . (Join-Path $BackupDir 'scripts' 'lib' 'shared-skills.ps1')
         $skillsDir = Join-Path $claudeDir "skills"
         Ensure-Directory $skillsDir
+        $gskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-gskills-$([guid]::NewGuid())"
         try {
-            Copy-ManifestTree -SourceDir $skillsSource -DestinationDir $skillsDir -KeyPrefix 'skills'
+            Copy-ClaudeSkillsSource -RepoDir $BackupDir -Scope global -Destination $gskillsTmp
+            Copy-ManifestTree -SourceDir $gskillsTmp -DestinationDir $skillsDir -KeyPrefix 'skills'
             $skillCount = (Get-ChildItem -Path $skillsDir -Filter SKILL.md -Recurse -ErrorAction SilentlyContinue).Count
             Write-Success "Global Skills ($skillCount) installed!"
         } catch {
             Write-Err "Failed to copy global skills: $_"
+        } finally {
+            Remove-Item -LiteralPath $gskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 
@@ -1114,11 +1119,9 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     }
 
     # rules directory
-    $sourceRules = Join-Path $BackupDir "project/.claude/rules"
-    if (Test-Path $sourceRules) {
+    if ((Test-Path (Join-Path $BackupDir "core/rules")) -or (Test-Path (Join-Path $BackupDir "adapters/claude/rules"))) {
         $rulesTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-rules-$([guid]::NewGuid())"
-        New-Item -ItemType Directory -Path $rulesTmp -Force | Out-Null
-        Copy-Item -Path (Join-Path $sourceRules '*') -Destination $rulesTmp -Recurse -Force
+        Copy-ClaudeRulesSource -RepoDir $BackupDir -Destination $rulesTmp
         # Issue #411: render any .md.tmpl found under rules/ with the chosen policy phrase.
         Invoke-PolicyTemplatesInDir -Path $rulesTmp `
             -ContentLanguage $script:contentLanguage -AgentDisplay $script:agentDisplayLang -AgentLanguage $script:agentLanguage
@@ -1135,10 +1138,15 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     }
 
     # Skills directory
-    $sourceSkills = Join-Path $BackupDir "project/.claude/skills"
-    if (Test-Path $sourceSkills) {
-        Copy-ManifestTree -SourceDir $sourceSkills -DestinationDir (Join-Path $projectClaudeDir 'skills') -KeyPrefix '.claude/skills'
-        Write-Success "Skills directory installed!"
+    if (Test-Path (Join-Path $BackupDir "core/skills")) {
+        $pskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-pskills-$([guid]::NewGuid())"
+        try {
+            Copy-ClaudeSkillsSource -RepoDir $BackupDir -Scope project -Destination $pskillsTmp
+            Copy-ManifestTree -SourceDir $pskillsTmp -DestinationDir (Join-Path $projectClaudeDir 'skills') -KeyPrefix '.claude/skills'
+            Write-Success "Skills directory installed!"
+        } finally {
+            Remove-Item -LiteralPath $pskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 
     # commands directory
@@ -1318,7 +1326,7 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     Write-Host "    - $projectDir\.claude\rules\ (Guidelines)"
     Write-Host "    - $projectDir\.claude\reference\ (On-demand reference docs)"
     Write-Host "    - $projectDir\.claude\settings.json (Permission settings)"
-    $sourceSkills = Join-Path $BackupDir "project/.claude/skills"
+    $sourceSkills = Join-Path $BackupDir "core/skills"
     if (Test-Path $sourceSkills) {
         Write-Host "    - $projectDir\.claude\skills\ (Skills)"
     }

@@ -4,9 +4,6 @@ on:
   pull_request:
     branches: [main, develop]
     paths:
-      - 'project/.claude/skills/**'
-      - 'project/.claude/rules/workflow/**'
-      - 'project/.claude/rules/**'
       - 'plugin/skills/**'
       - 'plugin-lite/skills/**'
       - 'global/skills/**'

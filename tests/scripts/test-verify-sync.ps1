@@ -65,22 +65,19 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'instructions' 'global.md') -Destination (Join-Path $agentsHome 'instructions.md')
     # The rule files the shared instructions name (#1082).
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'rules') -Destination (Join-Path $agentsHome 'rules') -Recurse
-    # The shared skills of each scope (#1080): those with a Claude Code copy
-    # under global/skills/_internal/ go to ~/.agents/skills/, those under
-    # project/.claude/skills/ to the project .agents/skills/.
-    function Copy-SharedSkills([string]$ClaudeCopy, [string]$Dest) {
+    . (Join-Path $repoRoot 'scripts' 'lib' 'shared-rules.ps1')
+    . (Join-Path $repoRoot 'scripts' 'lib' 'shared-skills.ps1')
+    function Copy-SharedSkills([string]$Scope, [string]$Dest) {
         New-Item -ItemType Directory -Path $Dest -Force | Out-Null
-        foreach ($dir in (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'skills') -Directory)) {
-            if (Test-Path -LiteralPath (Join-Path $ClaudeCopy $dir.Name 'SKILL.md') -PathType Leaf) {
-                Copy-Item -LiteralPath $dir.FullName -Destination (Join-Path $Dest $dir.Name) -Recurse
-            }
+        foreach ($name in @(Get-SharedSkillNames -RepoDir $repoRoot -Scope $Scope)) {
+            Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'skills' $name) -Destination (Join-Path $Dest $name) -Recurse
         }
     }
-    Copy-SharedSkills (Join-Path $repoRoot 'global' 'skills' '_internal') (Join-Path $agentsHome 'skills')
+    Copy-SharedSkills 'global' (Join-Path $agentsHome 'skills')
     $profileName = if ($IsWindows) { 'settings.windows.json' } else { 'settings.json' }
     $settingsProfile = Join-Path $repoRoot 'global' $profileName
     Copy-Item -LiteralPath $settingsProfile -Destination (Join-Path $claude 'settings.json')
-    Copy-Tree -From (Join-Path $repoRoot 'global' 'skills') -To (Join-Path $claude 'skills')
+    Copy-ClaudeSkillsSource -RepoDir $repoRoot -Scope global -Destination (Join-Path $claude 'skills')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -File |
         Copy-Item -Destination (Join-Path $claude 'hooks')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks' 'lib') -File |
@@ -99,11 +96,13 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'instructions' 'project.md') -Destination (Join-Path $proj 'AGENTS.md')
     New-Item -ItemType Directory -Path (Join-Path $proj '.agents') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'rules') -Destination (Join-Path $proj '.agents' 'rules') -Recurse
-    Copy-SharedSkills (Join-Path $repoRoot 'project' '.claude' 'skills') (Join-Path $proj '.agents' 'skills')
+    Copy-SharedSkills 'project' (Join-Path $proj '.agents' 'skills')
     Copy-Item -LiteralPath (Join-Path $repoRoot 'project' '.claudeignore') -Destination $proj
     Copy-Item -LiteralPath (Join-Path $repoRoot 'project' '.claude' 'settings.json') -Destination (Join-Path $proj '.claude')
     Copy-Tree -From (Join-Path $repoRoot 'core' 'rules' 'reference') -To (Join-Path $proj '.claude' 'reference')
-    foreach ($d in @('rules', 'skills', 'commands', 'agents')) {
+    Copy-ClaudeRulesSource -RepoDir $repoRoot -Destination (Join-Path $proj '.claude' 'rules')
+    Copy-ClaudeSkillsSource -RepoDir $repoRoot -Scope project -Destination (Join-Path $proj '.claude' 'skills')
+    foreach ($d in @('commands', 'agents')) {
         Copy-Tree -From (Join-Path $repoRoot 'project' '.claude' $d) -To (Join-Path $proj '.claude' $d)
     }
     Get-ChildItem -LiteralPath (Join-Path $proj '.claude' 'rules') -Filter '*.md.tmpl' -File -Recurse | ForEach-Object {
@@ -238,7 +237,7 @@ try {
         (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
     }
     $libVictim = (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards' 'lib') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
-    $skillsRoot = Join-Path $repoRoot 'global' 'skills'
+    $skillsRoot = Join-Path $claude 'skills'
     $skillVictim = (Get-ChildItem -LiteralPath $skillsRoot -File -Recurse | Where-Object { $_.Extension -ne '.md' } |
         Sort-Object FullName | Select-Object -First 1).FullName.Substring($skillsRoot.Length + 1) -replace '\\', '/'
     $refRoot = Join-Path $repoRoot 'core' 'rules' 'reference'

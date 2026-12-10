@@ -525,15 +525,20 @@ function Install-GlobalSettings {
     # `_internal/` 하위 격리 + `disable-model-invocation: true`가 적용된 스킬군은
     # Claude Code 슬래시 카탈로그에 노출되지 않으며, 글로벌 CLAUDE.md의
     # "Skill Aliases" 키워드 목록에 따라 leading keyword 호출로만 실행된다.
-    $globalSkillsSrc = Join-Path $InstallDir 'global' 'skills'
-    if (Test-Path -LiteralPath $globalSkillsSrc -PathType Container) {
+    if (Test-Path -LiteralPath (Join-Path $InstallDir 'core' 'skills') -PathType Container) {
         $globalSkillsDst = Join-Path $ClaudeDir 'skills'
         if (-not (Test-Path $globalSkillsDst)) {
             New-Item -ItemType Directory -Path $globalSkillsDst -Force | Out-Null
         }
-        Copy-ManifestTree -SourceDir $globalSkillsSrc -DestinationDir $globalSkillsDst -KeyPrefix 'skills'
-        $skillCount = (Get-ChildItem -Path $globalSkillsDst -Filter SKILL.md -Recurse -ErrorAction SilentlyContinue).Count
-        Write-Ok "글로벌 skills 설치 완료 ($skillCount 개)"
+        $gskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-gskills-$([guid]::NewGuid())"
+        try {
+            Copy-ClaudeSkillsSource -RepoDir $InstallDir -Scope global -Destination $gskillsTmp
+            Copy-ManifestTree -SourceDir $gskillsTmp -DestinationDir $globalSkillsDst -KeyPrefix 'skills'
+            $skillCount = (Get-ChildItem -Path $globalSkillsDst -Filter SKILL.md -Recurse -ErrorAction SilentlyContinue).Count
+            Write-Ok "글로벌 skills 설치 완료 ($skillCount 개)"
+        } finally {
+            Remove-Item -LiteralPath $gskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     $globalCommandsSrc = Join-Path $InstallDir 'global' 'commands'
     if (Test-Path -LiteralPath $globalCommandsSrc -PathType Container) {
@@ -726,11 +731,9 @@ function Install-ProjectSettings {
     . (Join-Path $InstallDir 'scripts' 'lib' 'shared-instructions.ps1')
     Install-ProjectAgentsMd -RepoDir $InstallDir -ProjectDir $projDir -ContentLanguage $script:contentLanguage
 
-    $rulesDir = Join-Path $InstallDir 'project' '.claude' 'rules'
-    if (Test-Path $rulesDir) {
+    if ((Test-Path (Join-Path $InstallDir 'core' 'rules')) -or (Test-Path (Join-Path $InstallDir 'adapters' 'claude' 'rules'))) {
         $rulesTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-rules-$([guid]::NewGuid())"
-        New-Item -ItemType Directory -Path $rulesTmp -Force | Out-Null
-        Copy-Item -Path (Join-Path $rulesDir '*') -Destination $rulesTmp -Recurse -Force
+        Copy-ClaudeRulesSource -RepoDir $InstallDir -Destination $rulesTmp
         # issue #760: render any .md.tmpl under the copied rules/ via the same
         # single-source function install.ps1 uses. Unset language values fall
         # back to safe defaults inside Invoke-PolicyTemplate.
@@ -747,9 +750,14 @@ function Install-ProjectSettings {
         Copy-ManifestTree -SourceDir $referenceDir -DestinationDir (Join-Path $projClaudeDir 'reference') -KeyPrefix '.claude/reference'
     }
 
-    $skillsDir = Join-Path $InstallDir 'project' '.claude' 'skills'
-    if (Test-Path $skillsDir) {
-        Copy-ManifestTree -SourceDir $skillsDir -DestinationDir (Join-Path $projClaudeDir 'skills') -KeyPrefix '.claude/skills'
+    if (Test-Path (Join-Path $InstallDir 'core' 'skills')) {
+        $pskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-pskills-$([guid]::NewGuid())"
+        try {
+            Copy-ClaudeSkillsSource -RepoDir $InstallDir -Scope project -Destination $pskillsTmp
+            Copy-ManifestTree -SourceDir $pskillsTmp -DestinationDir (Join-Path $projClaudeDir 'skills') -KeyPrefix '.claude/skills'
+        } finally {
+            Remove-Item -LiteralPath $pskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 
     $commandsDir = Join-Path $InstallDir 'project' '.claude' 'commands'

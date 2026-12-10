@@ -34,26 +34,26 @@ mkdir -p "$HOME_DIR/.agents"
 cp "$REPO_ROOT/core/instructions/global.md" "$HOME_DIR/.agents/instructions.md"
 # The rule files the shared instructions name (#1082).
 cp -R "$REPO_ROOT/core/rules" "$HOME_DIR/.agents/rules"
-# The shared skills of each scope (#1080): those with a Claude Code copy
-# under global/skills/_internal/ go to ~/.agents/skills/, those under
-# project/.claude/skills/ to the project .agents/skills/.
+# shellcheck disable=SC1091
+source "$REPO_ROOT/scripts/lib/shared-rules.sh"
+# shellcheck disable=SC1091
+source "$REPO_ROOT/scripts/lib/shared-skills.sh"
 copy_shared_skills() {
-    local claude_copy="$1" dest="$2" dir name
+    local scope="$1" dest="$2" name
     mkdir -p "$dest"
-    for dir in "$REPO_ROOT"/core/skills/*/; do
-        name="$(basename "$dir")"
-        [ -f "$claude_copy/$name/SKILL.md" ] && cp -R "${dir%/}" "$dest/$name"
+    for name in $(shared_skill_names "$REPO_ROOT" "$scope"); do
+        cp -R "$REPO_ROOT/core/skills/$name" "$dest/$name"
     done
     return 0
 }
-copy_shared_skills "$REPO_ROOT/global/skills/_internal" "$HOME_DIR/.agents/skills"
+copy_shared_skills global "$HOME_DIR/.agents/skills"
 if [ "$win" -eq 1 ]; then
     settings_profile="$REPO_ROOT/global/settings.windows.json"
 else
     settings_profile="$REPO_ROOT/global/settings.json"
 fi
 cp "$settings_profile" "$CLAUDE/settings.json"
-cp -R "$REPO_ROOT/global/skills" "$CLAUDE/skills"
+stage_claude_skills "$REPO_ROOT" global "$CLAUDE/skills"
 for f in "$REPO_ROOT"/adapters/claude/hooks/*; do
     if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/"; fi
 done
@@ -74,10 +74,12 @@ cp "$REPO_ROOT/project/CLAUDE.md" "$REPO_ROOT/project/.claudeignore" "$PROJ/"
 cp "$REPO_ROOT/core/instructions/project.md" "$PROJ/AGENTS.md"
 mkdir -p "$PROJ/.agents"
 cp -R "$REPO_ROOT/core/rules" "$PROJ/.agents/rules"
-copy_shared_skills "$REPO_ROOT/project/.claude/skills" "$PROJ/.agents/skills"
+copy_shared_skills project "$PROJ/.agents/skills"
 cp "$REPO_ROOT/project/.claude/settings.json" "$PROJ/.claude/"
 cp -R "$REPO_ROOT/core/rules/reference" "$PROJ/.claude/reference"
-for d in rules skills commands agents; do
+stage_claude_rules "$REPO_ROOT" "$PROJ/.claude/rules"
+stage_claude_skills "$REPO_ROOT" project "$PROJ/.claude/skills"
+for d in commands agents; do
     if [ -d "$REPO_ROOT/project/.claude/$d" ]; then
         cp -R "$REPO_ROOT/project/.claude/$d" "$PROJ/.claude/$d"
     fi
@@ -220,14 +222,14 @@ echo "env values the profile owns: PASS"
 
 # 5. Each kind of drift is reported; a CRLF and BOM rewrite is not.
 if [ "$win" -eq 1 ]; then
-    hook_victim="edit-guard-dispatcher.ps1"
+    hook_victim="bash-guard-dispatcher.ps1"
 else
     hook_victim="$(cd "$REPO_ROOT/adapters/claude/hooks" && find . -maxdepth 1 -name '*.sh' -type f | LC_ALL=C sort | head -1)"
     hook_victim="${hook_victim#./}"
 fi
 lib_victim="$(cd "$REPO_ROOT/core/guards/lib" && find . -maxdepth 1 -name '*.sh' -type f | LC_ALL=C sort | head -1)"
 lib_victim="${lib_victim#./}"
-skill_victim="$(cd "$REPO_ROOT/global/skills" && find . -type f ! -name '*.md' | LC_ALL=C sort | head -1)"
+skill_victim="$(cd "$CLAUDE/skills" && find . -type f ! -name '*.md' | LC_ALL=C sort | head -1)"
 skill_victim="${skill_victim#./}"
 ref_victim="$(cd "$REPO_ROOT/core/rules/reference" && find . -type f | LC_ALL=C sort | head -1)"
 ref_victim="${ref_victim#./}"

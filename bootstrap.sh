@@ -597,9 +597,15 @@ install_global() {
     # `_internal/` 하위 격리 + `disable-model-invocation: true`가 적용된 스킬군은
     # Claude Code 슬래시 카탈로그에 노출되지 않으며, 글로벌 CLAUDE.md의
     # "Skill Aliases" 키워드 목록에 따라 leading keyword 호출로만 실행된다.
-    if [ -d "$INSTALL_DIR/global/skills" ]; then
+    if [ -d "$INSTALL_DIR/core/skills" ]; then
         mkdir -p "$CLAUDE_DIR/skills"
-        manifest_copy_tree "$INSTALL_DIR/global/skills" "$CLAUDE_DIR/skills" "skills"
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/lib/shared-skills.sh"
+        local gskills_tmp
+        gskills_tmp="$(manifest_mktemp gskills -d)" || error "the global skills could not be staged."
+        stage_claude_skills "$INSTALL_DIR" global "$gskills_tmp"
+        manifest_copy_tree "$gskills_tmp" "$CLAUDE_DIR/skills" "skills"
+        rm -rf "$gskills_tmp"
         skill_count=$(find "$CLAUDE_DIR/skills" -name "SKILL.md" | wc -l | tr -d ' ')
         success "글로벌 skills 설치 완료 (${skill_count}개)"
     fi
@@ -738,10 +744,10 @@ install_project() {
     install_project_agents_md "$INSTALL_DIR" "$PROJECT_DIR" || error "AGENTS.md could not be installed."
 
     # .claude 디렉토리 설치
-    if [ -d "$INSTALL_DIR/project/.claude/rules" ]; then
+    if [ -d "$INSTALL_DIR/core/rules" ] || [ -d "$INSTALL_DIR/adapters/claude/rules" ]; then
         local rules_tmp
         rules_tmp="$(manifest_mktemp rules -d)" || error "the project rules could not be rendered."
-        cp -R "$INSTALL_DIR/project/.claude/rules"/. "$rules_tmp/"
+        stage_claude_rules "$INSTALL_DIR" "$rules_tmp"
         # issue #760: 복사된 rules/ 안의 .md.tmpl을 정책 phrase로 치환
         # (install.sh와 동일한 single-source 렌더 함수)
         render_policy_tmpls_in_dir "$rules_tmp"
@@ -749,7 +755,13 @@ install_project() {
         rm -rf "$rules_tmp"
     fi
     [ -d "$INSTALL_DIR/core/rules/reference" ] && manifest_copy_tree "$INSTALL_DIR/core/rules/reference" "$PROJECT_DIR/.claude/reference" ".claude/reference"
-    [ -d "$INSTALL_DIR/project/.claude/skills" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/skills" "$PROJECT_DIR/.claude/skills" ".claude/skills"
+    if [ -d "$INSTALL_DIR/core/skills" ]; then
+        local pskills_tmp
+        pskills_tmp="$(manifest_mktemp pskills -d)" || error "the project skills could not be staged."
+        stage_claude_skills "$INSTALL_DIR" project "$pskills_tmp"
+        manifest_copy_tree "$pskills_tmp" "$PROJECT_DIR/.claude/skills" ".claude/skills"
+        rm -rf "$pskills_tmp"
+    fi
     [ -d "$INSTALL_DIR/project/.claude/commands" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/commands" "$PROJECT_DIR/.claude/commands" ".claude/commands"
     [ -d "$INSTALL_DIR/project/.claude/agents" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/agents" "$PROJECT_DIR/.claude/agents" ".claude/agents"
     [ -f "$INSTALL_DIR/project/.claude/settings.json" ] && manifest_copy_file "$INSTALL_DIR/project/.claude/settings.json" "$PROJECT_DIR/.claude/settings.json" ".claude/settings.json" || true

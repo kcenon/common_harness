@@ -323,6 +323,7 @@ verify_shared_tree() {
     # The global shared skills, which Codex reads there (#1080).
     # shellcheck disable=SC1091
     . "$BACKUP_DIR/scripts/lib/shared-skills.sh"
+    . "$BACKUP_DIR/scripts/lib/shared-rules.sh"
     for skill in $(shared_skill_names "$BACKUP_DIR" global); do
         check_sync_tree "$BACKUP_DIR/core/skills/$skill" "$HOME/.agents/skills/$skill" "~/.agents/skills/$skill" all "*"
     done
@@ -437,7 +438,7 @@ echo ""
 
 check_file "$BACKUP_DIR/project/CLAUDE.md" "프로젝트 CLAUDE.md"
 check_dir "$BACKUP_DIR/project/.claude" ".claude 디렉토리"
-check_dir "$BACKUP_DIR/project/.claude/rules" ".claude/rules 디렉토리"
+check_dir "$BACKUP_DIR/core/rules" ".claude/rules 디렉토리"
 check_dir "$BACKUP_DIR/core/rules/reference" ".claude/reference 디렉토리"
 check_file "$BACKUP_DIR/project/.claude/settings.json" "프로젝트 settings.json (권한 설정)"
 
@@ -460,11 +461,11 @@ info "Skills 디렉토리 검증"
 echo "======================================================"
 echo ""
 
-check_dir "$BACKUP_DIR/project/.claude/skills" "skills 디렉토리"
+check_dir "$BACKUP_DIR/core/skills" "skills 디렉토리"
 
 # 각 Skill의 SKILL.md 파일 존재 확인
-if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
-    for skill_dir in "$BACKUP_DIR/project/.claude/skills"/*/; do
+if [ -d "$BACKUP_DIR/core/skills" ]; then
+    for skill_dir in "$BACKUP_DIR/core/skills"/*/; do
         if [ -d "$skill_dir" ]; then
             skill_name=$(basename "$skill_dir")
             TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
@@ -479,13 +480,13 @@ if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
     done
 fi
 
-if [ -d "$BACKUP_DIR/project/.claude/rules" ]; then
-    check_dir "$BACKUP_DIR/project/.claude/rules/coding" "rules/coding"
-    check_dir "$BACKUP_DIR/project/.claude/rules/operations" "rules/operations"
-    check_dir "$BACKUP_DIR/project/.claude/rules/project-management" "rules/project-management"
-    check_dir "$BACKUP_DIR/project/.claude/rules/workflow" "rules/workflow"
-    check_dir "$BACKUP_DIR/project/.claude/rules/api" "rules/api"
-    check_dir "$BACKUP_DIR/project/.claude/rules/core" "rules/core"
+if [ -d "$BACKUP_DIR/core/rules" ]; then
+    check_dir "$BACKUP_DIR/core/rules/coding" "rules/coding"
+    check_dir "$BACKUP_DIR/core/rules/operations" "rules/operations"
+    check_dir "$BACKUP_DIR/core/rules/project-management" "rules/project-management"
+    check_dir "$BACKUP_DIR/core/rules/workflow" "rules/workflow"
+    check_dir "$BACKUP_DIR/core/rules/api" "rules/api"
+    check_dir "$BACKUP_DIR/adapters/claude/rules/core" "rules/core"
 fi
 
 # 스크립트 검증
@@ -559,8 +560,8 @@ for check_file in "${IMPORT_CHECK_FILES[@]}"; do
 done
 
 # SKILL.md 파일들의 import 문법 검증
-if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
-    for skill_file in "$BACKUP_DIR/project/.claude/skills"/*/SKILL.md; do
+if [ -d "$BACKUP_DIR/core/skills" ]; then
+    for skill_file in "$BACKUP_DIR/core/skills"/*/SKILL.md; do
         if [ -f "$skill_file" ]; then
             skill_name=$(basename "$(dirname "$skill_file")")
             TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
@@ -794,7 +795,10 @@ fi
 # JSON (#944).
 echo ""
 info "글로벌 스킬 동기화:"
-check_sync_tree "$BACKUP_DIR/global/skills" "$GLOBAL_DST/skills" "skills" all "*"
+_verify_gskills_tmp="$(mktemp -d "${TMPDIR:-/tmp}/verify-gskills.XXXXXX")"
+stage_claude_skills "$BACKUP_DIR" global "$_verify_gskills_tmp"
+check_sync_tree "$_verify_gskills_tmp" "$GLOBAL_DST/skills" "skills" all "*"
+rm -rf "$_verify_gskills_tmp"
 
 # Global hooks: the same file lists the installers deploy (install.sh
 # deploy_install_hooks, install.ps1 Deploy-InstallHooks). Before #944 only the
@@ -850,7 +854,15 @@ else
         check_sync_tree "$BACKUP_DIR/core/skills/$skill" "$PROJECT_DIR/.agents/skills/$skill" "project/.agents/skills/$skill" all "*"
     done
     check_sync_tree "$BACKUP_DIR/core/rules/reference" "$PROJECT_DIR/.claude/reference" "project/.claude/reference" all "*"
-    for d in rules skills commands agents; do
+    _verify_prules_tmp="$(mktemp -d "${TMPDIR:-/tmp}/verify-prules.XXXXXX")"
+    stage_claude_rules "$BACKUP_DIR" "$_verify_prules_tmp"
+    check_sync_tree "$_verify_prules_tmp" "$PROJECT_DIR/.claude/rules" "project/.claude/rules" all "*"
+    rm -rf "$_verify_prules_tmp"
+    _verify_pskills_tmp="$(mktemp -d "${TMPDIR:-/tmp}/verify-pskills.XXXXXX")"
+    stage_claude_skills "$BACKUP_DIR" project "$_verify_pskills_tmp"
+    check_sync_tree "$_verify_pskills_tmp" "$PROJECT_DIR/.claude/skills" "project/.claude/skills" all "*"
+    rm -rf "$_verify_pskills_tmp"
+    for d in commands agents; do
         check_sync_tree "$BACKUP_DIR/project/.claude/$d" "$PROJECT_DIR/.claude/$d" "project/.claude/$d" all "*"
     done
 fi

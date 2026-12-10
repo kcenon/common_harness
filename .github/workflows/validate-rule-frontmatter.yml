@@ -19,7 +19,6 @@ on:
   pull_request:
     branches: [main, develop]
     paths:
-      - 'project/.claude/rules/**'
       - 'core/rules/**'
       - 'adapters/claude/rules/**'
       - 'scripts/validate-rule-frontmatter.sh'

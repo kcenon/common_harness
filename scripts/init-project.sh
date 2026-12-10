@@ -140,28 +140,37 @@ copy_minimal() {
     copy_item "$REPO_DIR/core/rules" "$TARGET/.agents/rules"
     copy_item "$PROJECT_TEMPLATE/CLAUDE.md" "$TARGET/CLAUDE.md"
     copy_item "$PROJECT_TEMPLATE/.claudeignore" "$TARGET/.claudeignore"
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/core" "$TARGET/.claude/rules/core"
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/coding" "$TARGET/.claude/rules/coding"
+    copy_item "$REPO_DIR/adapters/claude/rules/core" "$TARGET/.claude/rules/core"
+    copy_item "$REPO_DIR/core/rules/coding" "$TARGET/.claude/rules/coding"
     copy_item "$PROJECT_TEMPLATE/.claude/settings.json" "$TARGET/.claude/settings.json"
 }
 
 # Profile: standard (includes minimal)
 copy_standard() {
     copy_minimal
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/workflow" "$TARGET/.claude/rules/workflow"
+    copy_item "$REPO_DIR/core/rules/workflow" "$TARGET/.claude/rules/workflow"
+    copy_item "$REPO_DIR/adapters/claude/rules/workflow" "$TARGET/.claude/rules/workflow"
     copy_item "$REPO_DIR/core/rules/reference" "$TARGET/.claude/reference"
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/project-management" "$TARGET/.claude/rules/project-management"
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/tools" "$TARGET/.claude/rules/tools"
+    copy_item "$REPO_DIR/core/rules/project-management" "$TARGET/.claude/rules/project-management"
+    copy_item "$REPO_DIR/core/rules/tools" "$TARGET/.claude/rules/tools"
     copy_item "$PROJECT_TEMPLATE/.claude/commands" "$TARGET/.claude/commands"
 }
 
 # Profile: full (includes standard)
 copy_full() {
     copy_standard
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/api" "$TARGET/.claude/rules/api"
-    copy_item "$PROJECT_TEMPLATE/.claude/rules/operations" "$TARGET/.claude/rules/operations"
+    copy_item "$REPO_DIR/core/rules/api" "$TARGET/.claude/rules/api"
+    copy_item "$REPO_DIR/core/rules/operations" "$TARGET/.claude/rules/operations"
     copy_item "$PROJECT_TEMPLATE/.claude/agents" "$TARGET/.claude/agents"
-    copy_item "$PROJECT_TEMPLATE/.claude/skills" "$TARGET/.claude/skills"
+    if [ -d "$REPO_DIR/core/skills" ]; then
+        # shellcheck disable=SC1091
+        source "$REPO_DIR/scripts/lib/shared-skills.sh"
+        local _pskills_tmp
+        _pskills_tmp="$(mktemp -d "${TMPDIR:-/tmp}/init-pskills.XXXXXX")"
+        stage_claude_skills "$REPO_DIR" project "$_pskills_tmp"
+        copy_item "$_pskills_tmp" "$TARGET/.claude/skills"
+        rm -rf "$_pskills_tmp"
+    fi
     # The same skills for every agent, which Codex reads there (#1080).
     local skill
     for skill in $(shared_skill_names "$REPO_DIR" project); do

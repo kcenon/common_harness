@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-# Test suite for global/skills/_internal/issue-work/scripts/pre-pr-gate.ps1
+# Test suite for core/skills/issue-work/scripts/pre-pr-gate.ps1
 # Run: pwsh -NoProfile -File tests/issue-work/test-pre-pr-gate.ps1
 #
 # PowerShell parity suite for tests/issue-work/test-pre-pr-gate.sh. Drives the
@@ -41,7 +41,7 @@
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Gate = Join-Path $RootDir 'global/skills/_internal/issue-work/scripts/pre-pr-gate.ps1'
+$Gate = Join-Path $RootDir 'core/skills/issue-work/scripts/pre-pr-gate.ps1'
 
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("iw-pre-pr-test-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $Work | Out-Null
