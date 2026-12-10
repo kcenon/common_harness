@@ -77,7 +77,6 @@ These run on GitHub Actions and gate the PR independently of the local hooks abo
 | Workflow | What it checks | Blocking? |
 |----------|----------------|-----------|
 | `validate-hooks.yml` | `tests/hooks/test-runner.sh`, shellcheck on `adapters/claude/hooks/*.sh` and `core/guards/*.sh` | Yes — fails the PR |
-| `validate-hooks-doc.yml` | `HOOKS.md` matches `bash scripts/gen-hooks-md.sh --check` | Yes — fails the PR if hook headers and HOOKS.md drift |
 | `validate-pr-target.yml` | Auto-closes PRs targeting `main` from non-`develop` branches | Yes — server-side close |
 | `validate-skills.yml` | SKILL.md schema and frontmatter | Yes |
 | `post-release-develop-reset.yml` | Recreates `develop` from `main` after a release merge | Informational |
@@ -97,7 +96,7 @@ These run on GitHub Actions and gate the PR independently of the local hooks abo
 
 ## See also
 
-- [HOOKS.md › Auto-Generated Hook Catalog](HOOKS.md#auto-generated-hook-catalog) — full list, regenerated from script headers.
+- [HOOKS.md](HOOKS.md) — full hook reference and design notes.
 - [PREREQUISITES.md](PREREQUISITES.md) — install commands per OS.
 - [docs/branching-strategy.md](docs/branching-strategy.md) — branch model and CI policy in detail.
 - [core/instructions/global.md](core/instructions/global.md) — attribution and language policy (rendered from `global.md.tmpl`; `global/commit-settings.md` keeps the Claude Code part).

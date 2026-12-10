@@ -29,8 +29,6 @@ on:
       - 'scripts/sync_references.ps1'
       - 'reference-map.yml'
       - 'skill-drift-contract.yml'
-      - 'scripts/validate-doc-index.sh'
-      - 'scripts/refresh-doc-index.sh'
       - 'scripts/check_agents.sh'
       - 'scripts/check_agents.ps1'
       - 'tests/scripts/test-check-agents.sh'
@@ -72,12 +70,9 @@ on:
       - 'docs/design/**'
       - 'docs/tier2-benchmark-results.md'
       - 'scripts/validate-adr-headers.sh'
-      - 'scripts/extract-doc-description.sh'
       - 'scripts/diff-readme.sh'
-      - 'tests/doc-index/**'
       - 'tests/issue-work/**'
       - 'tests/scripts/test-diff-readme.sh'
-      - 'docs/.index/*.yaml'
       - 'VERSION_MAP.yml'
       - 'scripts/check_versions.sh'
       - 'scripts/check_versions.ps1'
@@ -289,21 +284,3 @@ jobs:
         # frontmatter so readers can tell at a glance whether a design
         # document is still load-bearing.
         run: bash scripts/validate-adr-headers.sh
-
-      - name: Run doc-index description extractor tests (#625)
-        # Pin extract-doc-description.sh behavior. The pre-#625
-        # heuristic took the first non-empty line, producing literal
-        # '<p align="center">' descriptions for HTML-headed READMEs.
-        run: bash tests/doc-index/test-extract-doc-description.sh
-
-      - name: Run doc-index manifest validator tests
-        run: bash tests/doc-index/test-validate-doc-index.sh
-
-      - name: Run doc-index manifest refresh tests
-        # Pins what refresh-doc-index.sh may change: the size and sections
-        # of entries whose document changed, and nothing when an indexed
-        # heading is gone.
-        run: bash tests/doc-index/test-refresh-doc-index.sh
-
-      - name: Validate generated doc index manifest
-        run: bash scripts/validate-doc-index.sh
