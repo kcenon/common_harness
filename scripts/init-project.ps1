@@ -108,26 +108,36 @@ function Copy-Minimal {
     Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules') "$Target\.agents\rules"
     Copy-Item-Safe "$ProjectTemplate\CLAUDE.md" "$Target\CLAUDE.md"
     Copy-Item-Safe "$ProjectTemplate\.claudeignore" "$Target\.claudeignore"
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\core" "$Target\.claude\rules\core"
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\coding" "$Target\.claude\rules\coding"
+    Copy-Item-Safe (Join-Path $RepoDir 'adapters' 'claude' 'rules' 'core') "$Target\.claude\rules\core"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'coding') "$Target\.claude\rules\coding"
     Copy-Item-Safe "$ProjectTemplate\.claude\settings.json" "$Target\.claude\settings.json"
 }
 
 function Copy-Standard {
     Copy-Minimal
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\workflow" "$Target\.claude\rules\workflow"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'workflow') "$Target\.claude\rules\workflow"
+    Copy-Item-Safe (Join-Path $RepoDir 'adapters' 'claude' 'rules' 'workflow') "$Target\.claude\rules\workflow"
     Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'reference') "$Target\.claude\reference"
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\project-management" "$Target\.claude\rules\project-management"
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\tools" "$Target\.claude\rules\tools"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'project-management') "$Target\.claude\rules\project-management"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'tools') "$Target\.claude\rules\tools"
     Copy-Item-Safe "$ProjectTemplate\.claude\commands" "$Target\.claude\commands"
 }
 
 function Copy-Full {
     Copy-Standard
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\api" "$Target\.claude\rules\api"
-    Copy-Item-Safe "$ProjectTemplate\.claude\rules\operations" "$Target\.claude\rules\operations"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'api') "$Target\.claude\rules\api"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'operations') "$Target\.claude\rules\operations"
     Copy-Item-Safe "$ProjectTemplate\.claude\agents" "$Target\.claude\agents"
-    Copy-Item-Safe "$ProjectTemplate\.claude\skills" "$Target\.claude\skills"
+    if (Test-Path (Join-Path $RepoDir 'core' 'skills')) {
+        . (Join-Path $RepoDir 'scripts' 'lib' 'shared-skills.ps1')
+        $pskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "init-pskills-$([guid]::NewGuid())"
+        try {
+            Copy-ClaudeSkillsSource -RepoDir $RepoDir -Scope project -Destination $pskillsTmp
+            Copy-Item-Safe $pskillsTmp "$Target\.claude\skills"
+        } finally {
+            Remove-Item -LiteralPath $pskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
     # The same skills for every agent, which Codex reads there (#1080).
     foreach ($skill in (Get-SharedSkillNames -RepoDir $RepoDir -Scope project)) {
         Copy-Item-Safe (Join-Path $RepoDir 'core' 'skills' $skill) "$Target\.agents\skills\$skill"

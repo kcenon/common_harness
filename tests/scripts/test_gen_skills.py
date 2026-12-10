@@ -23,7 +23,7 @@ gen = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = gen
 spec.loader.exec_module(gen)
 
-TREES = (gen.SHARED_DIR, gen.CLAUDE_DIR, gen.GLOBAL_OUT, gen.PROJECT_OUT)
+TREES = (gen.SHARED_DIR, gen.CLAUDE_DIR)
 
 # The count #1080 made of each SKILL.md body: Claude Code tool names, its
 # paths and its /loop command. Written out here, apart from the generator's
@@ -112,16 +112,18 @@ class CommittedTreeTests(unittest.TestCase):
             self.assertEqual(ISSUE_COUNT.findall(body_of(path)), [],
                              path.relative_to(REPO).as_posix())
 
-    def test_claude_code_copies_have_the_skill_names_of_before(self):
-        # Defect: a Claude Code install that lists other skills than before
-        # the move: one dropped, one in the other scope, or a new one.
-        self.assertEqual(skill_names(REPO / gen.GLOBAL_OUT), GLOBAL_BEFORE)
-        self.assertEqual(skill_names(REPO / gen.PROJECT_OUT), PROJECT_BEFORE)
+    def test_source_trees_have_the_skill_names_of_before(self):
+        # Defect: a skill dropped, moved to the wrong scope, or added without updating scope list.
+        shared = skill_names(REPO / gen.SHARED_DIR)
+        claude_only = skill_names(REPO / gen.CLAUDE_DIR)
+        project = shared & set(gen.PROJECT_SKILLS)
+        global_skills = (shared - set(gen.PROJECT_SKILLS)) | claude_only
+        self.assertEqual(global_skills, GLOBAL_BEFORE)
+        self.assertEqual(project, PROJECT_BEFORE)
 
-    def test_claude_code_part_of_a_split_skill_is_in_its_claude_code_copy_only(self):
+    def test_claude_code_part_of_a_split_skill_is_in_adapter_only(self):
         # Defect: the Claude-only team mode, restart or sandbox text of a
-        # split skill reaches the shared tree, or drops out of the Claude
-        # Code copy.
+        # split skill reaches the shared tree.
         parts = {
             "issue-work": ("reference/team-mode.md", "reference/auto-restart.md"),
             "pr-work": ("reference/team-mode.md", "reference/auto-restart.md",
@@ -132,7 +134,6 @@ class CommittedTreeTests(unittest.TestCase):
             for sub in part:
                 with self.subTest(skill=name, file=sub):
                     self.assertTrue((REPO / gen.CLAUDE_DIR / name / sub).is_file())
-                    self.assertTrue((REPO / gen.GLOBAL_OUT / name / sub).is_file())
                     self.assertFalse((REPO / gen.SHARED_DIR / name / sub).exists())
 
     def test_every_hidden_shared_skill_is_hidden_on_codex_too(self):
@@ -201,14 +202,11 @@ class SourceRuleTests(Sandbox):
 class OverlayTests(Sandbox):
     """The Claude Code part of a shared skill (#1101)."""
 
-    def test_overlay_file_reaches_the_claude_code_copy_only(self):
-        # Defect: an overlay file is dropped, lands in the shared source (and
-        # so in ~/.agents/skills/), or in the wrong scope's Claude Code copy.
+    def test_overlay_file_stays_out_of_shared_source(self):
+        # Defect: an overlay file lands in the shared source (and so in ~/.agents/skills/).
         self.write("adapters/claude/skills/git-status/reference/claude-part.md", "Part.\n")
         self.assertEqual(run(self.root)[0], 0)
         self.assertEqual(run(self.root, "--check")[0], 0)
-        self.assertTrue((self.root / gen.PROJECT_OUT / "git-status/reference/claude-part.md").is_file())
-        self.assertFalse((self.root / gen.GLOBAL_OUT / "git-status").exists())
         self.assertFalse((self.root / "core/skills/git-status/reference/claude-part.md").exists())
 
     def test_overlay_with_a_skill_md_is_rejected(self):
@@ -264,43 +262,12 @@ class GeneratedTreeTests(Sandbox):
         self.assertEqual(run(self.root)[0], 0)
         self.assertTrue((self.root / "core/skills/code-quality/agents/openai.yaml").is_file())
 
-    def test_codex_policy_stays_out_of_the_claude_code_copy(self):
-        # Defect: the Claude Code install gains a Codex file, so its files
-        # are no longer those it had before the move.
-        self.assertEqual(run(self.root)[0], 0)
-        self.assertTrue((self.root / "core/skills/ci-fix/agents/openai.yaml").is_file())
-        self.assertFalse((self.root / gen.GLOBAL_OUT / "ci-fix/agents").exists())
-        self.assertFalse((self.root / gen.PROJECT_OUT / "git-status/agents").exists())
-
-    def test_executable_bit_of_a_script_is_checked(self):
-        # Defect: an installed skill script that can no longer be run,
-        # because the copy lost the bit its source has.
-        copy = self.root / gen.GLOBAL_OUT / "preflight/scripts/run-all.sh"
-        self.assertTrue(copy.stat().st_mode & stat.S_IXUSR)
-        os.chmod(copy, 0o644)
+    def test_stale_codex_policy_is_reported(self):
+        # Defect: a Codex policy file left behind for a non-hidden skill.
+        self.write("core/skills/code-quality/agents/openai.yaml", "policy:\n  allow_implicit_invocation: false\n")
         code, err = run(self.root, "--check")
         self.assertEqual(code, 2)
-        self.assertIn("executable bit", err)
-        self.assertEqual(run(self.root)[0], 0)
-        self.assertTrue(copy.stat().st_mode & stat.S_IXUSR)
-
-    def test_hand_edit_of_a_copy_is_drift(self):
-        # Defect: a fix made in the installed copy, which the next
-        # generation silently undoes.
-        self.edit(f"{gen.PROJECT_OUT}/git-status/SKILL.md", "\n# ", "\nHand edit.\n\n# ")
-        code, err = run(self.root, "--check")
-        self.assertEqual(code, 2)
-        self.assertIn(f"{gen.PROJECT_OUT}/git-status/SKILL.md", err)
-
-    def test_copy_without_a_source_is_reported_and_shared_helpers_are_not(self):
-        # Defect: a skill deleted from the sources keeps being installed,
-        # or the shared helpers next to the Claude Code copies, which no
-        # source generates, are reported as stale.
-        self.write(f"{gen.GLOBAL_OUT}/retired/SKILL.md", self.skill("retired"))
-        code, err = run(self.root, "--check")
-        self.assertEqual(code, 2)
-        self.assertIn(f"{gen.GLOBAL_OUT}/retired/SKILL.md", err)
-        self.assertNotIn("_shared", err)
+        self.assertIn("core/skills/code-quality/agents/openai.yaml", err)
 
 
 if __name__ == "__main__":

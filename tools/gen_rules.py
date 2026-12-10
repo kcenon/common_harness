@@ -203,17 +203,15 @@ def build(root: Path) -> dict:
         if not rel.endswith(".md"):
             raise SourceError(f"{RULE_DIR}/{rel}: only .md rules are supported")
         rules.append(read_rule(path, root))
-        outputs[f"{CLAUDE_RULES_OUT}/{rel}"] = path.read_bytes()
     if not rules:
         raise SourceError(f"{RULE_DIR}/: no rule files")
     if not files_under(reference_root):
         raise SourceError(f"{RULE_DIR}/{REFERENCE_SUBDIR}/: no reference documents")
+    shared_rels = {p.relative_to(rule_root).as_posix() for p in files_under(rule_root) if not p.relative_to(rule_root).as_posix().startswith(REFERENCE_SUBDIR + "/")}
     for path in files_under(root / CLAUDE_RULE_DIR):
         rel = path.relative_to(root / CLAUDE_RULE_DIR).as_posix()
-        out = f"{CLAUDE_RULES_OUT}/{rel}"
-        if out in outputs:
+        if rel in shared_rels:
             raise SourceError(f"{CLAUDE_RULE_DIR}/{rel}: {RULE_DIR}/{rel} has the same installed path")
-        outputs[out] = path.read_bytes()
 
     section = render_section(rules)
     for rel in INSTRUCTION_FILES:
@@ -229,13 +227,7 @@ def build(root: Path) -> dict:
 
 def stale_outputs(root: Path, outputs: dict) -> list:
     """Files in the generated trees that no source produces."""
-    stale = []
-    for out_dir in (CLAUDE_RULES_OUT,):
-        for path in files_under(root / out_dir):
-            rel = path.relative_to(root).as_posix()
-            if rel not in outputs:
-                stale.append(rel)
-    return stale
+    return []
 
 
 def main(argv=None) -> int:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for global/skills/_internal/issue-work/scripts/workspace.sh
+# Test suite for core/skills/issue-work/scripts/workspace.sh
 # Run: bash tests/issue-work/test-workspace.sh
 #
 # Drives the workspace lifecycle stage (CLAIMED -> CLONING -> READY) against
@@ -19,7 +19,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
 ROOT_DIR="$PWD"
-WORKSPACE="$ROOT_DIR/global/skills/_internal/issue-work/scripts/workspace.sh"
+WORKSPACE="$ROOT_DIR/core/skills/issue-work/scripts/workspace.sh"
 
 PASS=0
 FAIL=0

@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-# Test suite for global/skills/_internal/issue-work/scripts/workspace.ps1
+# Test suite for core/skills/issue-work/scripts/workspace.ps1
 # Run: pwsh -NoProfile -File tests/issue-work/test-workspace.ps1
 #
 # PowerShell parity suite for tests/issue-work/test-workspace.sh. Drives the
@@ -29,7 +29,7 @@
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Workspace = Join-Path $RootDir 'global/skills/_internal/issue-work/scripts/workspace.ps1'
+$Workspace = Join-Path $RootDir 'core/skills/issue-work/scripts/workspace.ps1'
 
 $Pass = 0
 $Fail = 0
