@@ -205,8 +205,7 @@
     "command": "~/.claude/scripts/statusline-command.sh",
     "refreshInterval": 30
   },
-  "outputStyle": "Explanatory",
-  "language": "korean",
+  "language": "english",
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
@@ -234,23 +233,10 @@
       "allowLocalBinding": true
     }
   },
-  "spinnerVerbs": {
-    "mode": "append",
-    "verbs": [
-      "Analyzing",
-      "Reviewing",
-      "Composing"
-    ]
-  },
-  "alwaysThinkingEnabled": true,
-  "effortLevel": "high",
   "autoUpdatesChannel": "latest",
-  "skipDangerousModePermissionPrompt": true,
   "includeGitInstructions": false,
   "skillListingBudgetFraction": 0.02,
   "disableSkillShellExecution": true,
   "description": "Claude Code Global Settings - Applied to all projects (permissions.deny for security)",
-  "version": "1.17.1",
-  "showTurnDuration": true,
-  "teammateMode": "in-process"
+  "version": "1.17.1"
 }
