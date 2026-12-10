@@ -70,15 +70,26 @@ For a file that is readable on purpose, from another project directory the Read 
 
 Windows has no OS sandbox. The `Read(~/...)` rules cover the Read tool, and the Bash channel relies on `bash-sensitive-read-guard.ps1`, which matches these files in the command text wherever they are, `.npmrc` and `.ssh/id_*` included. A text match does not stop a tool that reads its own config, so the costs above do not apply there. `gh` keeps its file in `%AppData%\GitHub CLI\hosts.yml` on Windows, outside the `~/` rule: the guard matches that path, and the Read tool asks before it reads the file.
 
+## Native-First Policy
+
+Every custom hook or guard must justify why the coding agent's native controls (`permissions.deny`, OS sandbox, Edit/Write contracts, server-side branch protection) cannot replace it. Once an upstream tool provides a native equivalent, delete the custom hook immediately (following `#964`).
+
+| Remaining custom hook | Why not native? |
+|-----------------------|-----------------|
+| `dangerous-command-guard` | Native permission rules match command prefixes only and cannot inspect shell wrappers (`bash -c`, `eval`, `sudo`, pipes) or git worktree cleanliness. |
+| `merge-gate-guard` | Native controls do not query live GitHub PR check buckets before `gh pr merge`. |
+| `prune-permission-rules` | SessionEnd hygiene for stale project-local allow entries; no native equivalent. |
+| `bash-sensitive-read-guard.ps1`, `shell-env-secret-guard.ps1` | Windows has no OS sandbox read-deny for Bash/PowerShell commands. |
+
 ## CI gates (server-side)
 
 These run on GitHub Actions and gate the PR independently of the local hooks above:
 
 | Workflow | What it checks | Blocking? |
 |----------|----------------|-----------|
-| `validate-hooks.yml` | `tests/hooks/test-runner.sh`, shellcheck on `adapters/claude/hooks/*.sh` and `core/guards/*.sh` | Yes — fails the PR |
+| `validate-hooks.yml` | `tests/hooks/test-runner.{sh,ps1}`, installer/verify tests, shellcheck on hooks and guards | Yes — fails the PR |
+| `validate-skills.yml` | SKILL.md schema, rule frontmatter, README lint, always-loaded context budget, generators | Yes — fails the PR |
 | `validate-pr-target.yml` | Auto-closes PRs targeting `main` from non-`develop` branches | Yes — server-side close |
-| `validate-skills.yml` | SKILL.md schema and frontmatter | Yes |
 | `post-release-develop-reset.yml` | Recreates `develop` from `main` after a release merge | Informational |
 
 ## Fail-policy quick reference
