@@ -63,6 +63,12 @@ on:
       - 'tests/scripts/test-workspace-prefix.sh'
       - 'scripts/token-audit/**'
       - 'tests/scripts/test_token_audit.py'
+      - 'scripts/validate-rule-frontmatter.sh'
+      - 'scripts/check-context-budget.py'
+      - 'tests/scripts/test_context_budget.py'
+      - 'scripts/readme_lint.py'
+      - 'tests/scripts/test_readme_lint.py'
+      - 'VERSION_MAP.yml'
       - 'docs/design/**'
       - 'docs/tier2-benchmark-results.md'
       - 'scripts/validate-adr-headers.sh'
@@ -275,8 +281,33 @@ jobs:
         run: bash tests/scripts/test-diff-readme.sh
 
       - name: Verify ADR frontmatter on docs/design (#624)
-        # docs/design/*.md (plus tier2-benchmark-results.md and
-        # batch-drift-regression.md) must carry the five-field ADR
-        # frontmatter so readers can tell at a glance whether a design
-        # document is still load-bearing.
+        # docs/design/*.md (plus tier2-benchmark-results.md) must carry the
+        # five-field ADR frontmatter so readers can tell at a glance whether
+        # a design document is still load-bearing.
         run: bash scripts/validate-adr-headers.sh
+
+      - name: Validate rule frontmatter (#880)
+        # Consolidated from validate-rule-frontmatter.yml (#1132).
+        run: |
+          bash scripts/validate-rule-frontmatter.sh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf -- '---\nalwaysApply: false\n---\nbody\n'                     > "$tmp/no-paths.md"
+          printf -- '# no frontmatter\n'                                       > "$tmp/no-frontmatter.md"
+          printf -- '---\npaths:\n  - "**/*"\nalwaysApply: false\n---\nbody\n' > "$tmp/catch-all.md"
+          printf -- '---\ndescription: x\nglobs:\n  - "a/**"\n---\nbody\n'     > "$tmp/wrong-key.md"
+          if bash scripts/validate-rule-frontmatter.sh "$tmp"/*.md; then
+            echo "Guard passed seeded violations" >&2
+            exit 1
+          fi
+
+      - name: Lint README and test README lint (#931)
+        # Consolidated from doc-audit.yml (#1132).
+        run: |
+          python3 tests/scripts/test_readme_lint.py
+          python3 scripts/readme_lint.py README.md README.ko.md
+
+      - name: Enforce always-loaded context token budget (#1132)
+        run: |
+          python3 tests/scripts/test_context_budget.py
+          python3 scripts/check-context-budget.py
