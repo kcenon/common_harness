@@ -110,18 +110,31 @@ check "verify fails while the shared text is only beside GEMINI.md" \
     "[ '$VRC' = 1 ] && grep -q 'GEMINI.md.claude-config, which Gemini CLI does not read' '$OUT'"
 
 echo ""
-echo "=== settings.json ownership ==="
+echo "=== settings.json auto-merge and fallback ==="
 H2="$(new_home own-settings)"
 mkdir -p "$H2/.gemini"
 printf '{"theme":"dark"}\n' > "$H2/.gemini/settings.json"
 printf '# My Gemini rules\n' > "$H2/.gemini/GEMINI.md"
 run_install "$H2" --tools gemini
-check "user settings.json is kept byte for byte and aside copy is written" \
-    "[ \"\$(cat '$H2/.gemini/settings.json')\" = '{\"theme\":\"dark\"}' ] && [ -f '$H2/.gemini/settings.json.claude-config' ]"
+check "valid user settings.json is auto-merged preserving existing keys with no aside copy" \
+    "jq -e --arg e '$H2/.gemini/hooks/before-tool.sh' '.theme == \"dark\" and (.context.fileName | index(\"AGENTS.md\") != null and index(\"GEMINI.md\") != null) and ([.hooks.BeforeTool[] | .hooks[] | select(.command | contains(\$e))] | length == 1)' '$H2/.gemini/settings.json' > /dev/null && [ ! -e '$H2/.gemini/settings.json.claude-config' ]"
 check "user GEMINI.md is kept byte for byte" \
     "[ \"\$(cat '$H2/.gemini/GEMINI.md')\" = '# My Gemini rules' ] && [ -f '$H2/.gemini/GEMINI.md.claude-config' ]"
-run_verify "$H2" --tools gemini
-check "verify reports settings.json aside difference" \
+run_install "$H2" --tools gemini
+check "re-running install on merged settings.json is idempotent" \
+    "jq -e '.hooks.BeforeTool | length == 1' '$H2/.gemini/settings.json' > /dev/null && grep -q 'Gemini settings.json already current' '$OUT'"
+run_install "$H2" --uninstall gemini
+check "uninstall preserves user-owned auto-merged settings.json" \
+    "[ -f '$H2/.gemini/settings.json' ] && jq -e '.theme == \"dark\"' '$H2/.gemini/settings.json' > /dev/null"
+
+H2B="$(new_home invalid-settings)"
+mkdir -p "$H2B/.gemini"
+printf '{not json\n' > "$H2B/.gemini/settings.json"
+run_install "$H2B" --tools gemini
+check "invalid JSON settings.json is kept byte for byte and aside copy is written" \
+    "[ \"\$(cat '$H2B/.gemini/settings.json')\" = '{not json' ] && [ -f '$H2B/.gemini/settings.json.claude-config' ]"
+run_verify "$H2B" --tools gemini
+check "verify reports settings.json aside difference on invalid JSON" \
     "[ '$VRC' = 1 ] && grep -q 'settings.json.claude-config' '$OUT'"
 
 echo ""

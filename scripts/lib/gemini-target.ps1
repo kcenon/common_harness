@@ -92,6 +92,149 @@ function Set-GeminiTargetOwnedFile {
     return 'aside'
 }
 
+function Merge-GeminiTargetSettings {
+    param(
+        [Parameter(Mandatory)][string]$ExistingPath,
+        [Parameter(Mandatory)][string]$NewFile,
+        [Parameter(Mandatory)][string]$EntryPath
+    )
+    try {
+        $raw = Get-Content -LiteralPath $ExistingPath -Raw -ErrorAction Stop
+        $doc = $raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    } catch {
+        return 'invalid'
+    }
+    if ($null -eq $doc -or -not ($doc -is [System.Collections.IDictionary])) {
+        return 'invalid'
+    }
+
+    $hasHook = $false
+    if ($doc.Contains('hooks') -and ($doc['hooks'] -is [System.Collections.IDictionary]) -and
+        $doc['hooks'].Contains('BeforeTool') -and ($doc['hooks']['BeforeTool'] -is [System.Collections.IEnumerable]) -and
+        -not ($doc['hooks']['BeforeTool'] -is [string])) {
+        foreach ($group in $doc['hooks']['BeforeTool']) {
+            if ($group -is [System.Collections.IDictionary] -and $group.Contains('hooks') -and
+                ($group['hooks'] -is [System.Collections.IEnumerable]) -and -not ($group['hooks'] -is [string])) {
+                foreach ($h in $group['hooks']) {
+                    if ($h -is [System.Collections.IDictionary] -and
+                        $h['type'] -eq 'command' -and
+                        ($h['command'] -is [string]) -and
+                        $h['command'].Contains($EntryPath)) {
+                        $hasHook = $true
+                        break
+                    }
+                }
+            }
+            if ($hasHook) { break }
+        }
+    }
+
+    $hasContext = $false
+    if ($doc.Contains('context') -and ($doc['context'] -is [System.Collections.IDictionary]) -and
+        $doc['context'].Contains('fileName') -and ($doc['context']['fileName'] -is [System.Collections.IEnumerable]) -and
+        -not ($doc['context']['fileName'] -is [string])) {
+        $existingFiles = @($doc['context']['fileName'])
+        if (($existingFiles -contains 'AGENTS.md') -and ($existingFiles -contains 'GEMINI.md')) {
+            $hasContext = $true
+        }
+    }
+
+    if ($hasHook -and $hasContext) {
+        return 'current'
+    }
+
+    $genDoc = (Get-Content -LiteralPath $NewFile -Raw) | ConvertFrom-Json -AsHashtable
+
+    if (-not $doc.Contains('context') -or -not ($doc['context'] -is [System.Collections.IDictionary])) {
+        $doc['context'] = [ordered]@{}
+    }
+    $fileList = [System.Collections.Generic.List[object]]::new()
+    if ($doc['context'].Contains('fileName')) {
+        $fn = $doc['context']['fileName']
+        if ($fn -is [string]) {
+            $fileList.Add($fn)
+        } elseif ($fn -is [System.Collections.IEnumerable]) {
+            foreach ($item in $fn) { $fileList.Add($item) }
+        }
+    }
+    foreach ($req in @('AGENTS.md', 'GEMINI.md')) {
+        if (-not ($fileList -contains $req)) {
+            $fileList.Add($req)
+        }
+    }
+    $doc['context']['fileName'] = @($fileList.ToArray())
+
+    if (-not $doc.Contains('hooks') -or -not ($doc['hooks'] -is [System.Collections.IDictionary])) {
+        $doc['hooks'] = [ordered]@{}
+    }
+    $beforeList = [System.Collections.Generic.List[object]]::new()
+    if ($doc['hooks'].Contains('BeforeTool') -and ($doc['hooks']['BeforeTool'] -is [System.Collections.IEnumerable]) -and
+        -not ($doc['hooks']['BeforeTool'] -is [string])) {
+        foreach ($g in $doc['hooks']['BeforeTool']) { $beforeList.Add($g) }
+    }
+    if (-not $hasHook) {
+        foreach ($g in $genDoc['hooks']['BeforeTool']) { $beforeList.Add($g) }
+    }
+    $doc['hooks']['BeforeTool'] = @($beforeList.ToArray())
+
+    $tmp = Join-Path (Split-Path -Parent $ExistingPath) ".settings.json.tmp.$([guid]::NewGuid())"
+    try {
+        $json = $doc | ConvertTo-Json -Depth 16
+        $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+        [System.IO.File]::WriteAllText($tmp, $json + "`n", $utf8NoBom)
+        Move-Item -LiteralPath $tmp -Destination $ExistingPath -Force
+    } catch {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        throw
+    }
+    return 'merged'
+}
+
+function Set-GeminiTargetSettingsFile {
+    param(
+        [Parameter(Mandatory)][string]$NewFile,
+        [Parameter(Mandatory)][string]$GeminiHome,
+        [Parameter(Mandatory)][string]$EntryPath
+    )
+    $name = 'settings.json'
+    $aside = $script:GeminiTargetSettingsAside
+    $dest = Join-Path $GeminiHome $name
+    $newSha = Get-FileSha256 -Path $NewFile
+    if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) {
+        Copy-Item -LiteralPath $NewFile -Destination $dest -Force
+        Write-ManifestEntry -Key $name -Sha $newSha
+        Add-ManifestManagedKey -Key $name
+        return 'new'
+    }
+    $destSha = Get-FileSha256 -Path $dest
+    $stored = Read-ManifestEntry -Key $name
+    if ($destSha -eq $newSha) {
+        if ($stored -ne $newSha) { Write-ManifestEntry -Key $name -Sha $newSha }
+        Add-ManifestManagedKey -Key $name
+        return 'current'
+    }
+    if ($stored -and $destSha -eq $stored) {
+        Copy-Item -LiteralPath $NewFile -Destination $dest -Force
+        Write-ManifestEntry -Key $name -Sha $newSha
+        Add-ManifestManagedKey -Key $name
+        return 'updated'
+    }
+    if ($stored) { Add-ManifestManagedKey -Key $name }
+    $mergeResult = Merge-GeminiTargetSettings -ExistingPath $dest -NewFile $NewFile -EntryPath $EntryPath
+    if ($mergeResult -eq 'merged' -or $mergeResult -eq 'current') {
+        $asideDest = Join-Path $GeminiHome $aside
+        if (Test-Path -LiteralPath $asideDest -PathType Leaf) {
+            Remove-Item -LiteralPath $asideDest -Force -ErrorAction SilentlyContinue
+        }
+        return $mergeResult
+    }
+    $asideDest = Join-Path $GeminiHome $aside
+    Copy-Item -LiteralPath $NewFile -Destination $asideDest -Force
+    Write-ManifestEntry -Key $aside -Sha $newSha
+    Add-ManifestManagedKey -Key $aside
+    return 'aside'
+}
+
 function Install-GeminiTargetGeminiMd {
     param(
         [Parameter(Mandatory)][string]$RepoDir,
@@ -136,10 +279,11 @@ function Install-GeminiTarget {
         Copy-ManifestFiles -SourceDir (Join-Path $RepoDir 'adapters' 'gemini' 'agents') -DestinationDir (Join-Path $geminiHome 'agents') -KeyPrefix 'agents' -Filters @('*.md')
 
         $newJson = Join-Path ([System.IO.Path]::GetTempPath()) "gemini-settings-$([guid]::NewGuid()).json"
+        $entryPath = Join-Path $hooksDir $script:GeminiTargetEntry
         try {
             $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-            [System.IO.File]::WriteAllText($newJson, (New-GeminiTargetSettingsJson -EntryPath (Join-Path $hooksDir $script:GeminiTargetEntry)) + "`n", $utf8NoBom)
-            $placed = Set-GeminiTargetOwnedFile -NewFile $newJson -GeminiHome $geminiHome -Name 'settings.json' -Aside $script:GeminiTargetSettingsAside
+            [System.IO.File]::WriteAllText($newJson, (New-GeminiTargetSettingsJson -EntryPath $entryPath) + "`n", $utf8NoBom)
+            $placed = Set-GeminiTargetSettingsFile -NewFile $newJson -GeminiHome $geminiHome -EntryPath $entryPath
         } finally {
             Remove-Item -LiteralPath $newJson -Force -ErrorAction SilentlyContinue
         }
@@ -155,12 +299,13 @@ function Install-GeminiTarget {
     switch ($placed) {
         'new'     { Write-GeminiNote "Gemini settings.json written: $(Join-Path $geminiHome 'settings.json')" 'Green' }
         'updated' { Write-GeminiNote "Gemini settings.json updated: $(Join-Path $geminiHome 'settings.json')" 'Green' }
+        'merged'  { Write-GeminiNote "Gemini settings.json merged: $(Join-Path $geminiHome 'settings.json') (existing keys preserved)" 'Green' }
         'current' { Write-GeminiNote "Gemini settings.json already current: $(Join-Path $geminiHome 'settings.json')" }
         'aside' {
-            Write-GeminiNote 'Gemini settings.json kept: it was not written by this installer, or it was edited since.' 'Yellow'
+            Write-GeminiNote 'Gemini settings.json kept: it is not a valid JSON object.' 'Yellow'
             Write-GeminiNote "  The registration was written to $(Join-Path $geminiHome $script:GeminiTargetSettingsAside) instead." 'Yellow'
-            Write-Host "  To merge it, add the hooks.BeforeTool entry and context.fileName from that file"
-            Write-Host "  into $(Join-Path $geminiHome 'settings.json')."
+            Write-Host "  Fix the JSON syntax in $(Join-Path $geminiHome 'settings.json') and re-run, or merge"
+            Write-Host "  hooks.BeforeTool and context.fileName from $(Join-Path $geminiHome $script:GeminiTargetSettingsAside)."
         }
     }
     $geminiMd = Join-Path $geminiHome 'GEMINI.md'

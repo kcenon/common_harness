@@ -714,7 +714,7 @@ Confirm-ClaudeCli
 # ── Installation type selection ───────────────────────────────
 
 Write-Info "Select installation type:"
-Write-Host "  1) Global settings only (~/.claude/)"
+Write-Host "  1) Global settings only (~/.agents/ + selected tools)"
 Write-Host "  2) Project settings only (current directory)"
 Write-Host "  3) Both (recommended)"
 Write-Host "  4) Enterprise settings only (admin required)"
@@ -1346,6 +1346,12 @@ if (Test-InstallTool $installTools 'codex') {
     Write-Host "    - $(Get-CodexTargetHome) (hooks/, agents/, hooks.json, AGENTS.md)"
 }
 
+if (Test-InstallTool $installTools 'gemini') {
+    Write-Host "  Gemini CLI:"
+    Write-Host "    - ~/.agents/ (shared tree)"
+    Write-Host "    - $(Get-GeminiTargetHome) (hooks/, agents/, settings.json, GEMINI.md)"
+}
+
 Write-Host ""
 Write-Host "======================================================"
 Write-Info "Next steps"
@@ -1358,14 +1364,14 @@ Write-Host ""
 Write-Host "2. Set PowerShell execution policy (if needed):"
 Write-Host "     Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser"
 Write-Host ""
-Write-Host "3. Restart Claude Code:"
+Write-Host "3. Restart installed AI CLI tools (Claude Code / Codex CLI / Gemini CLI):"
 Write-Host "     Open a new terminal or restart current session"
 Write-Host ""
-Write-Host "4. Statusline npm packages (if not installed):"
+Write-Host "4. Claude Code statusline npm packages (optional, if not installed):"
 Write-Host "     npm install -g ccstatusline claude-limitline"
 Write-Host ""
-Write-Host "5. Verify settings:"
-Write-Host "     Get-Content `$HOME\.claude\CLAUDE.md"
+Write-Host "5. Verify installation:"
+Write-Host "     .\scripts\verify.ps1"
 Write-Host ""
 
 Write-Success "Installation complete!"

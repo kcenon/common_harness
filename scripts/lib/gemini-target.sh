@@ -18,10 +18,12 @@
 #   .install-manifest.json  SHA-256 of each file above, for local-edit checks
 # Nothing under ~/.claude or .claude is read or written.
 #
-# settings.json and GEMINI.md are replaced only when they are the unedited file
-# a previous run wrote. A file the user wrote, or edited after the install, is
-# kept, and the new version goes to settings.json.claude-config or
-# GEMINI.md.claude-config beside it with merge guidance.
+# settings.json is auto-merged non-destructively when an existing user file is
+# a valid JSON object (preserving all existing keys and hooks, adding
+# hooks.BeforeTool and context.fileName). If settings.json is not valid JSON,
+# it is kept byte-for-byte and settings.json.claude-config is written beside it.
+# GEMINI.md is replaced only when it is the unedited file a previous run wrote;
+# otherwise GEMINI.md.claude-config is written beside it with merge guidance.
 
 GEMINI_TARGET_ENTRY='before-tool.sh'
 # Gemini CLI hook timeout is in milliseconds (default 60000).
@@ -95,11 +97,11 @@ install_gemini_target() {
         echo "Gemini target: settings.json could not be built" >&2
         return 1
     }
-    _gemini_target_place "$new_json" "$home" "settings.json" "$GEMINI_TARGET_SETTINGS_ASIDE"
+    _gemini_target_place_settings "$new_json" "$home" "$hooks/$GEMINI_TARGET_ENTRY"
     status="$GEMINI_TARGET_PLACED"
     rm -f "$new_json"
     case "$status" in
-        new|updated) chmod 644 "$home/settings.json" ;;
+        new|updated|merged) chmod 644 "$home/settings.json" ;;
         aside) chmod 644 "$home/$GEMINI_TARGET_SETTINGS_ASIDE" ;;
     esac
 
@@ -120,12 +122,13 @@ install_gemini_target() {
     case "$status" in
         new) success "Gemini settings.json written: $home/settings.json" ;;
         updated) success "Gemini settings.json updated: $home/settings.json" ;;
+        merged) success "Gemini settings.json merged: $home/settings.json (existing keys preserved)" ;;
         current) info "Gemini settings.json already current: $home/settings.json" ;;
         aside)
-            warning "Gemini settings.json kept: it was not written by this installer, or it was edited since."
+            warning "Gemini settings.json kept: it is not a valid JSON object."
             warning "  The registration was written to $home/$GEMINI_TARGET_SETTINGS_ASIDE instead."
-            echo "  To merge it, add the hooks.BeforeTool entry and context.fileName from that file"
-            echo "  into $home/settings.json."
+            echo "  Fix the JSON syntax in $home/settings.json and re-run, or merge"
+            echo "  hooks.BeforeTool and context.fileName from $home/$GEMINI_TARGET_SETTINGS_ASIDE."
             ;;
     esac
     return 0
@@ -160,6 +163,100 @@ _gemini_target_place() {
         return
     fi
     [ -z "$stored" ] || manifest_track_key "$name"
+    cp "$new" "$home/$aside" && _manifest_write "$aside" "$new_sha"
+    manifest_track_key "$aside"
+    GEMINI_TARGET_PLACED=aside
+}
+
+# _gemini_target_merge_settings <existing json> <new json> <entry path>
+#   Non-destructively merges hooks.BeforeTool and context.fileName into an
+#   existing JSON-object settings.json. Sets GEMINI_TARGET_MERGE_RESULT to
+#   current (already registered + context.fileName present), merged (written
+#   atomically), or invalid (not a valid JSON object or jq failed).
+_gemini_target_merge_settings() {
+    local dest="$1" new="$2" entry="$3" dir tmp
+    if ! jq -e 'type == "object"' "$dest" > /dev/null 2>&1; then
+        GEMINI_TARGET_MERGE_RESULT=invalid
+        return 1
+    fi
+    if jq -e --arg entry "$entry" '
+        ([.hooks.BeforeTool[]? | .hooks[]? | select(.type == "command") | .command | strings
+          | select(contains($entry))] | length) > 0
+        and ((.context.fileName | type) == "array")
+        and ((.context.fileName | index("AGENTS.md")) != null)
+        and ((.context.fileName | index("GEMINI.md")) != null)
+    ' "$dest" > /dev/null 2>&1; then
+        GEMINI_TARGET_MERGE_RESULT=current
+        return 0
+    fi
+    dir="$(dirname "$dest")"
+    tmp="$(mktemp "$dir/.settings.json.tmp.XXXXXX")" || {
+        GEMINI_TARGET_MERGE_RESULT=invalid
+        return 1
+    }
+    if jq --slurpfile gen "$new" --arg entry "$entry" '
+        .context = (if (.context | type) == "object" then .context else {} end)
+        | .context.fileName = (
+            (if (.context.fileName | type) == "array" then .context.fileName
+             elif (.context.fileName | type) == "string" then [.context.fileName]
+             else [] end)
+            | reduce ("AGENTS.md", "GEMINI.md") as $f (.; if index($f) then . else . + [$f] end)
+          )
+        | .hooks = (if (.hooks | type) == "object" then .hooks else {} end)
+        | .hooks.BeforeTool = (if (.hooks.BeforeTool | type) == "array" then .hooks.BeforeTool else [] end)
+        | if ([.hooks.BeforeTool[]? | .hooks[]? | select(.type == "command") | .command | strings
+               | select(contains($entry))] | length) > 0
+          then .
+          else .hooks.BeforeTool += $gen[0].hooks.BeforeTool
+          end
+    ' "$dest" > "$tmp" 2> /dev/null && mv -f "$tmp" "$dest"; then
+        GEMINI_TARGET_MERGE_RESULT=merged
+        return 0
+    fi
+    rm -f "$tmp"
+    GEMINI_TARGET_MERGE_RESULT=invalid
+    return 1
+}
+
+# _gemini_target_place_settings <new file> <gemini home> <entry path>
+#   Places settings.json: writes when missing/unedited, non-destructively
+#   merges when an existing user file is a valid JSON object, and falls back
+#   to settings.json.claude-config if the file is not valid JSON.
+#   Sets GEMINI_TARGET_PLACED to new, updated, merged, current, or aside.
+_gemini_target_place_settings() {
+    local new="$1" home="$2" entry="$3" name="settings.json" aside="$GEMINI_TARGET_SETTINGS_ASIDE"
+    local dest stored new_sha dest_sha
+    dest="$home/$name"
+    new_sha="$(_manifest_hash "$new")"
+    if [ ! -f "$dest" ]; then
+        cp "$new" "$dest" && _manifest_write "$name" "$new_sha"
+        manifest_track_key "$name"
+        GEMINI_TARGET_PLACED=new
+        return
+    fi
+    dest_sha="$(_manifest_hash "$dest")"
+    stored="$(_manifest_read "$name")"
+    if [ "$dest_sha" = "$new_sha" ]; then
+        [ "$stored" = "$new_sha" ] || _manifest_write "$name" "$new_sha"
+        manifest_track_key "$name"
+        GEMINI_TARGET_PLACED=current
+        return
+    fi
+    if [ -n "$stored" ] && [ "$dest_sha" = "$stored" ]; then
+        cp "$new" "$dest" && _manifest_write "$name" "$new_sha"
+        manifest_track_key "$name"
+        GEMINI_TARGET_PLACED=updated
+        return
+    fi
+    # User-created or user-edited settings.json: try non-destructive auto-merge.
+    # Keep existing manifest tracking unchanged so uninstall never deletes a
+    # user-owned or user-edited settings.json.
+    [ -z "$stored" ] || manifest_track_key "$name"
+    if _gemini_target_merge_settings "$dest" "$new" "$entry"; then
+        rm -f "$home/$aside"
+        GEMINI_TARGET_PLACED="$GEMINI_TARGET_MERGE_RESULT"
+        return
+    fi
     cp "$new" "$home/$aside" && _manifest_write "$aside" "$new_sha"
     manifest_track_key "$aside"
     GEMINI_TARGET_PLACED=aside
