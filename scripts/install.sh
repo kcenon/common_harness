@@ -1153,8 +1153,8 @@ if [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ] || [ "$INSTALL_TYPE" =
     fi
 
     # reference 디렉토리 설치 (on-demand docs, rules/ 밖으로 이전 — issue #714)
-    if [ -d "$BACKUP_DIR/project/.claude/reference" ]; then
-        manifest_copy_tree "$BACKUP_DIR/project/.claude/reference" "$PROJECT_DIR/.claude/reference" ".claude/reference"
+    if [ -d "$BACKUP_DIR/core/rules/reference" ]; then
+        manifest_copy_tree "$BACKUP_DIR/core/rules/reference" "$PROJECT_DIR/.claude/reference" ".claude/reference"
         success "Reference 디렉토리 설치 완료!"
     fi
 

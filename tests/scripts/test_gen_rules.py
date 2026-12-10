@@ -21,7 +21,7 @@ gen = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = gen
 spec.loader.exec_module(gen)
 
-TREES = (gen.RULE_DIR, gen.CLAUDE_RULE_DIR, gen.CLAUDE_RULES_OUT, gen.CLAUDE_REFERENCE_OUT,
+TREES = (gen.RULE_DIR, gen.CLAUDE_RULE_DIR, gen.CLAUDE_RULES_OUT,
          "core/instructions")
 FILES = ("project/AGENTS.md",)
 TEMPLATE = gen.INSTRUCTION_FILES[0]
@@ -124,9 +124,7 @@ class CommittedTreeTests(unittest.TestCase):
         # Code loads it at launch (no paths:) or on every matching file.
         reference = {p.relative_to(REPO / gen.RULE_DIR / gen.REFERENCE_SUBDIR).as_posix()
                      for p in (REPO / gen.RULE_DIR / gen.REFERENCE_SUBDIR).rglob("*") if p.is_file()}
-        claude_reference = {p.relative_to(REPO / gen.CLAUDE_REFERENCE_OUT).as_posix()
-                            for p in (REPO / gen.CLAUDE_REFERENCE_OUT).rglob("*") if p.is_file()}
-        self.assertEqual(reference, claude_reference)
+        self.assertGreater(len(reference), 0)
         self.assertFalse((REPO / gen.CLAUDE_RULES_OUT / gen.REFERENCE_SUBDIR).exists())
 
 
@@ -173,7 +171,7 @@ class DriftTests(Sandbox):
     def test_file_without_source_fails(self):
         # Defect: a rule is added straight to project/.claude/rules/ and no
         # other tool ever sees it.
-        self.write(f"{gen.CLAUDE_REFERENCE_OUT}/stray.md", "# Stray\n")
+        self.write(f"{gen.CLAUDE_RULES_OUT}/stray.md", "# Stray\n")
         code, err = run(self.root, "--check")
         self.assertEqual(code, 2)
         self.assertIn("stray.md: no file in", err)

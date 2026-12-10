@@ -116,7 +116,7 @@ function Copy-Minimal {
 function Copy-Standard {
     Copy-Minimal
     Copy-Item-Safe "$ProjectTemplate\.claude\rules\workflow" "$Target\.claude\rules\workflow"
-    Copy-Item-Safe "$ProjectTemplate\.claude\reference" "$Target\.claude\reference"
+    Copy-Item-Safe (Join-Path $RepoDir 'core' 'rules' 'reference') "$Target\.claude\reference"
     Copy-Item-Safe "$ProjectTemplate\.claude\rules\project-management" "$Target\.claude\rules\project-management"
     Copy-Item-Safe "$ProjectTemplate\.claude\rules\tools" "$Target\.claude\rules\tools"
     Copy-Item-Safe "$ProjectTemplate\.claude\commands" "$Target\.claude\commands"

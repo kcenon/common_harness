@@ -742,7 +742,7 @@ function Install-ProjectSettings {
         Remove-Item -LiteralPath $rulesTmp -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    $referenceDir = Join-Path $InstallDir 'project' '.claude' 'reference'
+    $referenceDir = Join-Path $InstallDir 'core' 'rules' 'reference'
     if (Test-Path $referenceDir) {
         Copy-ManifestTree -SourceDir $referenceDir -DestinationDir (Join-Path $projClaudeDir 'reference') -KeyPrefix '.claude/reference'
     }

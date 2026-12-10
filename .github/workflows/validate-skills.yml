@@ -48,7 +48,6 @@ on:
       - 'tests/scripts/test_gen_agents.py'
       - 'core/rules/**'
       - 'adapters/claude/rules/**'
-      - 'project/.claude/reference/**'
       - 'core/instructions/**'
       - 'project/AGENTS.md'
       - 'tools/gen_rules.py'

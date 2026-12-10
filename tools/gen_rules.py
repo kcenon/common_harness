@@ -199,7 +199,6 @@ def build(root: Path) -> dict:
     for path in files_under(rule_root):
         rel = path.relative_to(rule_root).as_posix()
         if rel.startswith(REFERENCE_SUBDIR + "/"):
-            outputs[f"{CLAUDE_REFERENCE_OUT}/{rel[len(REFERENCE_SUBDIR) + 1:]}"] = path.read_bytes()
             continue
         if not rel.endswith(".md"):
             raise SourceError(f"{RULE_DIR}/{rel}: only .md rules are supported")
@@ -231,7 +230,7 @@ def build(root: Path) -> dict:
 def stale_outputs(root: Path, outputs: dict) -> list:
     """Files in the generated trees that no source produces."""
     stale = []
-    for out_dir in (CLAUDE_RULES_OUT, CLAUDE_REFERENCE_OUT):
+    for out_dir in (CLAUDE_RULES_OUT,):
         for path in files_under(root / out_dir):
             rel = path.relative_to(root).as_posix()
             if rel not in outputs:
