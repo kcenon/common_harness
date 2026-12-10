@@ -102,7 +102,8 @@ try {
     Copy-SharedSkills (Join-Path $repoRoot 'project' '.claude' 'skills') (Join-Path $proj '.agents' 'skills')
     Copy-Item -LiteralPath (Join-Path $repoRoot 'project' '.claudeignore') -Destination $proj
     Copy-Item -LiteralPath (Join-Path $repoRoot 'project' '.claude' 'settings.json') -Destination (Join-Path $proj '.claude')
-    foreach ($d in @('rules', 'reference', 'skills', 'commands', 'agents')) {
+    Copy-Tree -From (Join-Path $repoRoot 'core' 'rules' 'reference') -To (Join-Path $proj '.claude' 'reference')
+    foreach ($d in @('rules', 'skills', 'commands', 'agents')) {
         Copy-Tree -From (Join-Path $repoRoot 'project' '.claude' $d) -To (Join-Path $proj '.claude' $d)
     }
     Get-ChildItem -LiteralPath (Join-Path $proj '.claude' 'rules') -Filter '*.md.tmpl' -File -Recurse | ForEach-Object {
@@ -240,7 +241,7 @@ try {
     $skillsRoot = Join-Path $repoRoot 'global' 'skills'
     $skillVictim = (Get-ChildItem -LiteralPath $skillsRoot -File -Recurse | Where-Object { $_.Extension -ne '.md' } |
         Sort-Object FullName | Select-Object -First 1).FullName.Substring($skillsRoot.Length + 1) -replace '\\', '/'
-    $refRoot = Join-Path $repoRoot 'project' '.claude' 'reference'
+    $refRoot = Join-Path $repoRoot 'core' 'rules' 'reference'
     $refVictim = (Get-ChildItem -LiteralPath $refRoot -File -Recurse | Sort-Object FullName |
         Select-Object -First 1).FullName.Substring($refRoot.Length + 1) -replace '\\', '/'
 

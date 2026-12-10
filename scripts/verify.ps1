@@ -486,7 +486,7 @@ Write-Host ""
 Test-FileExists (Join-Path $BackupDir 'project' 'CLAUDE.md')                 '프로젝트 CLAUDE.md' | Out-Null
 Test-DirExists  (Join-Path $BackupDir 'project' '.claude')                   '.claude 디렉토리' | Out-Null
 Test-DirExists  (Join-Path $BackupDir 'project' '.claude' 'rules')           '.claude/rules 디렉토리' | Out-Null
-Test-DirExists  (Join-Path $BackupDir 'project' '.claude' 'reference')       '.claude/reference 디렉토리' | Out-Null
+Test-DirExists  (Join-Path $BackupDir 'core' 'rules' 'reference')            '.claude/reference 디렉토리' | Out-Null
 Test-FileExists (Join-Path $BackupDir 'project' '.claude' 'settings.json')   '프로젝트 settings.json (권한 설정)' | Out-Null
 
 # Project settings.json JSON validity
@@ -916,7 +916,9 @@ else {
         Test-SyncTree -SourceDir (Join-Path $BackupDir 'core' 'skills' $skill) `
             -DestDir (Join-Path $ProjectDir '.agents' 'skills' $skill) -LabelPrefix "project/.agents/skills/$skill" -Recurse
     }
-    foreach ($d in @('rules', 'reference', 'skills', 'commands', 'agents')) {
+    Test-SyncTree -SourceDir (Join-Path $BackupDir 'core' 'rules' 'reference') -DestDir (Join-Path $ProjectDir '.claude' 'reference') `
+        -LabelPrefix 'project/.claude/reference' -Recurse
+    foreach ($d in @('rules', 'skills', 'commands', 'agents')) {
         Test-SyncTree -SourceDir (Join-Path $projectSrc '.claude' $d) -DestDir (Join-Path $ProjectDir '.claude' $d) `
             -LabelPrefix "project/.claude/$d" -Recurse
     }

@@ -76,7 +76,8 @@ mkdir -p "$PROJ/.agents"
 cp -R "$REPO_ROOT/core/rules" "$PROJ/.agents/rules"
 copy_shared_skills "$REPO_ROOT/project/.claude/skills" "$PROJ/.agents/skills"
 cp "$REPO_ROOT/project/.claude/settings.json" "$PROJ/.claude/"
-for d in rules reference skills commands agents; do
+cp -R "$REPO_ROOT/core/rules/reference" "$PROJ/.claude/reference"
+for d in rules skills commands agents; do
     if [ -d "$REPO_ROOT/project/.claude/$d" ]; then
         cp -R "$REPO_ROOT/project/.claude/$d" "$PROJ/.claude/$d"
     fi
@@ -228,7 +229,7 @@ lib_victim="$(cd "$REPO_ROOT/core/guards/lib" && find . -maxdepth 1 -name '*.sh'
 lib_victim="${lib_victim#./}"
 skill_victim="$(cd "$REPO_ROOT/global/skills" && find . -type f ! -name '*.md' | LC_ALL=C sort | head -1)"
 skill_victim="${skill_victim#./}"
-ref_victim="$(cd "$REPO_ROOT/project/.claude/reference" && find . -type f | LC_ALL=C sort | head -1)"
+ref_victim="$(cd "$REPO_ROOT/core/rules/reference" && find . -type f | LC_ALL=C sort | head -1)"
 ref_victim="${ref_victim#./}"
 crlf_victim="$CLAUDE/CLAUDE.md"
 

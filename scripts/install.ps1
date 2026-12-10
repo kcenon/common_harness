@@ -1128,7 +1128,7 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     }
 
     # reference directory (on-demand docs relocated out of rules/ -- issue #714)
-    $sourceReference = Join-Path $BackupDir "project/.claude/reference"
+    $sourceReference = Join-Path $BackupDir "core/rules/reference"
     if (Test-Path $sourceReference) {
         Copy-ManifestTree -SourceDir $sourceReference -DestinationDir (Join-Path $projectClaudeDir 'reference') -KeyPrefix '.claude/reference'
         Write-Success "Reference directory installed!"

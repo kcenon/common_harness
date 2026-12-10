@@ -149,7 +149,7 @@ copy_minimal() {
 copy_standard() {
     copy_minimal
     copy_item "$PROJECT_TEMPLATE/.claude/rules/workflow" "$TARGET/.claude/rules/workflow"
-    copy_item "$PROJECT_TEMPLATE/.claude/reference" "$TARGET/.claude/reference"
+    copy_item "$REPO_DIR/core/rules/reference" "$TARGET/.claude/reference"
     copy_item "$PROJECT_TEMPLATE/.claude/rules/project-management" "$TARGET/.claude/rules/project-management"
     copy_item "$PROJECT_TEMPLATE/.claude/rules/tools" "$TARGET/.claude/rules/tools"
     copy_item "$PROJECT_TEMPLATE/.claude/commands" "$TARGET/.claude/commands"
