@@ -29,7 +29,8 @@ Everything goes under `$GEMINI_HOME`, which defaults to `~/.gemini`. Nothing und
 
 ### Existing `settings.json` and `GEMINI.md`
 
-Neither file is overwritten if the user wrote or edited it. When an existing user file is found, the installer keeps it byte for byte and writes the generated version beside it as `settings.json.claude-config` or `GEMINI.md.claude-config`, with merge guidance.
+- **`settings.json`**: If an existing user `settings.json` is a valid JSON object, the installer non-destructively merges `hooks.BeforeTool` (`common-harness-guards`) and `context.fileName` (`AGENTS.md`, `GEMINI.md`) while preserving all existing user keys and hooks. If `settings.json` is not valid JSON, it is kept byte for byte and `settings.json.claude-config` is written beside it with merge guidance.
+- **`GEMINI.md`**: Never overwritten if the user wrote or edited it. When an existing user `GEMINI.md` is found, the installer keeps it byte for byte and writes the generated version beside it as `GEMINI.md.claude-config`.
 
 ## Installing and Verifying
 

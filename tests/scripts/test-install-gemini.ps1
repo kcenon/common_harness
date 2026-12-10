@@ -76,7 +76,7 @@ try {
     Check ($v2.Code -eq 1 -and $v2.Out -match 'DIFF: gemini hooks/guards/merge-gate-guard\.ps1') 'verify fails on a changed guard and names it'
 
     Write-Host ''
-    Write-Host '=== settings.json and GEMINI.md preservation ==='
+    Write-Host '=== settings.json auto-merge and GEMINI.md preservation ==='
     $h2 = New-Home 'own'
     $g2 = Join-Path $h2 '.gemini'
     New-Item -ItemType Directory -Path $g2 -Force | Out-Null
@@ -84,10 +84,31 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $g2 'GEMINI.md'), '# My Gemini rules')
     $r2 = Invoke-RepoScript $h2 'install.ps1' @('-Tools', 'gemini')
     Check ($r2.Code -eq 0) 'install with existing user files exits 0'
-    Check ((Get-Content -LiteralPath (Join-Path $g2 'settings.json') -Raw) -eq '{"theme":"dark"}' -and
-           (Test-Path (Join-Path $g2 'settings.json.claude-config'))) 'user settings.json is kept and aside copy is written'
+    $merged = Get-Content -LiteralPath (Join-Path $g2 'settings.json') -Raw | ConvertFrom-Json
+    Check ($merged.theme -eq 'dark' -and
+           $merged.hooks.BeforeTool.Count -eq 1 -and
+           ($merged.context.fileName -contains 'AGENTS.md') -and
+           ($merged.context.fileName -contains 'GEMINI.md') -and
+           -not (Test-Path (Join-Path $g2 'settings.json.claude-config'))) 'valid user settings.json is auto-merged preserving existing keys'
     Check ((Get-Content -LiteralPath (Join-Path $g2 'GEMINI.md') -Raw) -eq '# My Gemini rules' -and
            (Test-Path (Join-Path $g2 'GEMINI.md.claude-config'))) 'user GEMINI.md is kept and aside copy is written'
+    $r2Again = Invoke-RepoScript $h2 'install.ps1' @('-Tools', 'gemini')
+    $mergedAgain = Get-Content -LiteralPath (Join-Path $g2 'settings.json') -Raw | ConvertFrom-Json
+    Check ($r2Again.Code -eq 0 -and $mergedAgain.hooks.BeforeTool.Count -eq 1 -and
+           $r2Again.Out -match 'Gemini settings\.json already current') 're-running install on merged settings.json is idempotent'
+    $u2 = Invoke-RepoScript $h2 'install.ps1' @('-Uninstall', 'gemini')
+    Check ($u2.Code -eq 0 -and (Test-Path (Join-Path $g2 'settings.json'))) 'uninstall preserves user-owned auto-merged settings.json'
+
+    $h2b = New-Home 'invalid'
+    $g2b = Join-Path $h2b '.gemini'
+    New-Item -ItemType Directory -Path $g2b -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $g2b 'settings.json'), '{not json')
+    $r2b = Invoke-RepoScript $h2b 'install.ps1' @('-Tools', 'gemini')
+    Check ($r2b.Code -eq 0 -and
+           (Get-Content -LiteralPath (Join-Path $g2b 'settings.json') -Raw) -eq '{not json' -and
+           (Test-Path (Join-Path $g2b 'settings.json.claude-config'))) 'invalid JSON settings.json is kept and aside copy is written'
+    $v2b = Invoke-RepoScript $h2b 'verify.ps1' @('-Tools', 'gemini')
+    Check ($v2b.Code -eq 1 -and $v2b.Out -match 'settings\.json\.claude-config') 'verify reports settings.json aside difference on invalid JSON'
 
     Write-Host ''
     Write-Host '=== uninstall gemini ==='
