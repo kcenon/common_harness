@@ -111,6 +111,7 @@ From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `
 | Context size and per-skill consumption | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
 | Memory sync operations and threat model | [docs/MEMORY_SYNC.md](docs/MEMORY_SYNC.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README rules and the lint that enforces them | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
+| Documentation index | [docs/README.md](docs/README.md) |
 | Release notes | [CHANGELOG.md](CHANGELOG.md) |
 
 ---

@@ -28,7 +28,7 @@ Self-check: "Would a senior engineer say this diff is focused, minimal, and well
 ### Platform Notes
 
 - PowerShell scripts with non-ASCII characters (Korean, CJK): use UTF-8 with BOM encoding.
-- When converting between document formats, prefer Mermaid for diagram representation over ASCII art or SVG generation.
+- For repository documentation with declarative SVG tooling (e.g., `tools/diagram-gen`), use Light/Dark SVGs per the repository's doc-audit rules; when converting standalone documents without SVG tooling, prefer Mermaid over ASCII art.
 
 ## Code and Documentation Language
 
