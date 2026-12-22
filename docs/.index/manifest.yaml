@@ -97,7 +97,7 @@ documents:
     description: ""
     category: config
     scope: root
-    size: 15893
+    size: 15828
     tags: [config]
     sections:
       - {h: "At-a-glance", l: 9, e: 33}
@@ -112,7 +112,7 @@ documents:
     description: ""
     category: config
     scope: root
-    size: 69940
+    size: 69950
     tags: [config,hook,hooks]
     sections:
       - {h: "Overview", l: 7, e: 10}
@@ -235,19 +235,19 @@ documents:
     description: ""
     category: root
     scope: root
-    size: 9792
+    size: 9851
     tags: [config,readme]
     sections:
       - {h: "Common Harness: General-Purpose Agent Configuration", l: 1, e: 18}
       - {h: "Quick Start", l: 19, e: 46}
       - {h: "What You Get", l: 47, e: 70}
       - {h: "Installation", l: 71, e: 96}
-      - {h: "Documentation", l: 97, e: 117}
-      - {h: "Versioning", l: 118, e: 133}
-      - {h: "Contributing", l: 134, e: 143}
-      - {h: "Related Projects", l: 144, e: 145}
-      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 146, e: 154}
-      - {h: "License", l: 155, e: 159}
+      - {h: "Documentation", l: 97, e: 118}
+      - {h: "Versioning", l: 119, e: 134}
+      - {h: "Contributing", l: 135, e: 144}
+      - {h: "Related Projects", l: 145, e: 146}
+      - {h: "AD-SDLC (Agent-Driven Software Development Lifecycle)", l: 147, e: 155}
+      - {h: "License", l: 156, e: 160}
   - path: "THIRD_PARTY_NOTICES.md"
     title: "Third-Party Notices"
     description: ""
@@ -906,7 +906,7 @@ documents:
     description: ""
     category: docs
     scope: docs
-    size: 7579
+    size: 7568
     tags: [docs]
     sections:
       - {h: "Overview", l: 5, e: 8}
@@ -1066,7 +1066,7 @@ documents:
     description: ""
     category: docs
     scope: docs
-    size: 3887
+    size: 3889
     tags: [docs]
     sections:
       - {h: "README Evidence Policy", l: 1, e: 12}
@@ -1177,7 +1177,7 @@ documents:
     description: ""
     category: design
     scope: docs
-    size: 11295
+    size: 11222
     tags: [ci,design,docs]
     sections:
       - {h: "Overview", l: 15, e: 18}
@@ -1365,7 +1365,7 @@ documents:
     description: ""
     category: design
     scope: docs
-    size: 20426
+    size: 20356
     tags: [design,docs]
     sections:
       - {h: "Executive Summary", l: 15, e: 18}
@@ -1506,7 +1506,7 @@ documents:
     description: ""
     category: docs
     scope: docs
-    size: 32739
+    size: 32733
     tags: [docs]
     sections:
       - {h: "Codex CLI Guards", l: 1, e: 4}
@@ -1681,7 +1681,7 @@ documents:
     description: ""
     category: docs
     scope: docs
-    size: 6601
+    size: 5984
     tags: [docs]
     sections:
       - {h: "사용 시나리오와 FAQ", l: 1, e: 4}
@@ -1696,13 +1696,13 @@ documents:
       - {h: "Q3: 프로젝트마다 다른 설정을 쓰고 싶어요", l: 125, e: 140}
       - {h: "Q4: 스크립트가 실행 안 돼요", l: 141, e: 153}
       - {h: "Q5: Private repo로 사용하고 싶어요", l: 154, e: 165}
-      - {h: "Memory sync (다중 머신)", l: 166, e: 175}
+      - {h: "Memory sync (다중 머신)", l: 166, e: 170}
   - path: "docs/guides/USE_CASES.md"
     title: "Use Cases and FAQ"
     description: ""
     category: docs
     scope: docs
-    size: 5854
+    size: 5321
     tags: [docs]
     sections:
       - {h: "Use Cases and FAQ", l: 1, e: 4}
@@ -1717,7 +1717,7 @@ documents:
       - {h: "Q3: I want different settings for each project", l: 136, e: 151}
       - {h: "Q4: Scripts won't run", l: 152, e: 164}
       - {h: "Q5: I want to use a private repo", l: 165, e: 178}
-      - {h: "Memory sync (multi-machine)", l: 179, e: 188}
+      - {h: "Memory sync (multi-machine)", l: 179, e: 183}
   - path: "docs/hooks-ownership.md"
     title: "Hooks Ownership"
     description: ""
@@ -1792,7 +1792,7 @@ documents:
       - {h: "Track B -- High drift fixes (separate PRs, backlog)", l: 148, e: 152}
       - {h: "Track C -- Validation-schema sync (backlog)", l: 153, e: 159}
       - {h: "Track D -- Opportunity backlog (GitHub issues)", l: 160, e: 169}
-  - path: "docs/official-spec-review-2026-05.md"
+  - path: "docs/archive/official-spec-review-2026-05.md"
     title: "Official Spec Review — 2026-05-29"
     description: ""
     category: docs
@@ -4308,23 +4308,23 @@ documents:
     description: ""
     category: reference
     scope: plugin
-    size: 4256
+    size: 4289
     tags: [documentation,plugin,reference,skill]
     sections:
       - {h: "Core Principle", l: 6, e: 9}
       - {h: "Language Requirements", l: 10, e: 11}
       - {h: "Source Code 🔤", l: 12, e: 23}
       - {h: "Documentation 📚", l: 24, e: 37}
-      - {h: "Relationship with Global Settings", l: 38, e: 46}
-      - {h: "Division of Responsibility", l: 47, e: 56}
-      - {h: "Practical Examples", l: 57, e: 58}
-      - {h: "✅ Correct Implementation", l: 59, e: 79}
-      - {h: "❌ Incorrect Implementation", l: 80, e: 92}
-      - {h: "Special Cases", l: 93, e: 94}
-      - {h: "Korean Project Requirements", l: 95, e: 101}
-      - {h: "Mixed Content Scenarios", l: 102, e: 110}
-      - {h: "Quick Decision Tree", l: 111, e: 123}
-      - {h: "Enforcement", l: 124, e: 132}
+      - {h: "Relationship with Global Settings", l: 38, e: 44}
+      - {h: "Division of Responsibility", l: 45, e: 54}
+      - {h: "Practical Examples", l: 55, e: 56}
+      - {h: "✅ Correct Implementation", l: 57, e: 77}
+      - {h: "❌ Incorrect Implementation", l: 78, e: 90}
+      - {h: "Special Cases", l: 91, e: 92}
+      - {h: "Korean Project Requirements", l: 93, e: 99}
+      - {h: "Mixed Content Scenarios", l: 100, e: 108}
+      - {h: "Quick Decision Tree", l: 109, e: 121}
+      - {h: "Enforcement", l: 122, e: 130}
   - path: "plugin/skills/documentation/reference/documentation.md"
     title: "Documentation Standards"
     description: ""
