@@ -172,7 +172,7 @@ created=0
 skipped=0
 for n in $(seq 1 "$TARGET_COUNT"); do
     title="$(issue_title_for "$n")"
-    if printf '%s\n' "$existing_titles" | grep -Fxq "$title"; then
+    if grep -Fxq "$title" <<< "$existing_titles"; then
         skipped=$((skipped + 1))
         continue
     fi

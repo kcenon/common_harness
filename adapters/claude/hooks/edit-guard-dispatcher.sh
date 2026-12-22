@@ -66,7 +66,7 @@ FILE_PATH="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // "" | tostrin
 GUARDS=""
 case "$TOOL_NAME" in
     Edit|Write)
-        if printf '%s' "$FILE_PATH" | grep -qi 'memory-shared'; then
+        if grep -qi 'memory-shared' <<< "$FILE_PATH"; then
             GUARDS="memory-write-guard"
         fi
         ;;
