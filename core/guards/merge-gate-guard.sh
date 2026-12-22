@@ -82,7 +82,7 @@ mgg_check() {
     CMD="$1"
 
     # --- Scope: only validate gh pr merge commands ---
-    if ! echo "$CMD" | grep -qE 'gh[[:space:]]+pr[[:space:]]+merge'; then
+    if ! grep -qE 'gh[[:space:]]+pr[[:space:]]+merge' <<< "$CMD"; then
         allow_response
     fi
 
