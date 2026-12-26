@@ -178,11 +178,6 @@ so git needs its own credentials for the fork (for example, a credential helper)
 
 ## Memory sync (multi-machine)
 
-Memory sync keeps Claude Code's auto-memory consistent across all your machines via a private git store. See:
+Cross-machine memory sync scripts and operational docs were removed in #1135.
 
-Scheduler automation is Unix-only: macOS uses `launchd`, Linux uses a `systemd` user timer, and Windows users should run the Linux path through WSL. Native PowerShell scheduling is not supported for memory sync.
-
-- [Operations guide](../../docs/MEMORY_SYNC.md) - Daily ops, troubleshooting, rollback, conflict resolution
 - [Threat model](../../docs/THREAT_MODEL.md) - Security analysis, 7 threat categories, 5-layer defense
-- [Validation spec](../../docs/MEMORY_VALIDATION_SPEC.md) - Validator contract and frontmatter schema
-- [Trust model](../../docs/MEMORY_TRUST_MODEL.md) - Trust tiers and lifecycle

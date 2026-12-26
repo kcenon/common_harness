@@ -257,7 +257,7 @@ Since #1083 the skills are written by `--tools codex` too.
 | Release | `release` | Solo since #1103; team mode not | Shared skill; see [Skills](#skills). Team mode uses Claude Code Agent Teams and messages to running agents, which are not verified on Codex, so it is in the Claude Code part. Without it, `--team` runs solo mode with a notice. Not run in a Codex session. |
 | Directive across many repositories | `fleet-orchestrator` | No | It polls background subagents without blocking; nothing in this repository shows Codex can. Run the per-repository workflow (`issue-work`) in each repository instead. |
 | Agent team design | `harness` | No | It writes Claude Code agent files, agent memory and Agent Teams orchestrators. A Codex agent file holds three keys and loses the role on any other (Run Results, check 6). |
-| Memory review | `memory-review` | No | It reviews Claude Code's auto-memory in `~/.claude/memory-shared/` ([MEMORY_SYNC.md](../MEMORY_SYNC.md)). |
+| Memory review | `memory-review` | No | It reviews Claude Code's auto-memory in `~/.claude/memory-shared/` (sync tooling removed in #1135). |
 
 A batch of `issue-work` or `pr-work` on Codex delegates each item to a subagent. One Codex subagent was seen to run (Run Results, check 5); the batch delegation of these skills was not run on Codex. `--inline` processes the items without a subagent.
 

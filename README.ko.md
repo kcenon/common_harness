@@ -110,6 +110,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | 컨텍스트 크기와 스킬별 소모 | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
 | 위협 모델 (Codex 가드, guard ask mode) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README 규칙과 이를 검사하는 lint | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
+| 문서 인덱스 | [docs/README.md](docs/README.md) |
 | 릴리스 기록 | [CHANGELOG.md](CHANGELOG.md) |
 
 ---

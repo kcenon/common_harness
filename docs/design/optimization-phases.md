@@ -669,14 +669,14 @@ This optimization is **production-ready** and automatically applied to all Claud
 ### Phase Documentation
 
 - [Phase 1: Command Optimization](command-optimization.md)
-- [Phase 2: Dynamic Loading](project/.claude/rules/module-priority.md)
-- [Phase 3: Module Caching](project/.claude/rules/module-caching.md)
-- [Phase 4: Intelligent Prefetching](project/.claude/rules/intelligent-prefetching.md)
+- [Phase 2: Dynamic Loading](module-priority.md)
+- [Phase 3: Module Caching](module-caching.md)
+- [Phase 4: Intelligent Prefetching](intelligent-prefetching.md)
 
 ### Configuration Files
 
-- [Conditional Loading Rules](project/.claude/rules/conditional-loading.md)
-- [.claudeignore](project/.claudeignore)
+- [.claudeignore Migration](../claudeignore-migration.md)
+- [Token Optimization Guide](../TOKEN_OPTIMIZATION.md)
 
 ---
 

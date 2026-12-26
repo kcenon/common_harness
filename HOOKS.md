@@ -10,7 +10,7 @@ Hooks are user-defined commands that automatically execute during specific Claud
 
 Since #964 common_harness registers hooks only for destructive, irreversible operations and for a few functional contracts. Style, workflow and policy rules are not hooks: they are instructions in `global/CLAUDE.md` and the shared `core/instructions/global.md.tmpl` it imports, or native controls: the tool contracts, `permissions.deny`, the Bash sandbox, the git hooks and the server-side workflows.
 
-The rules for a review loop between an orchestrator, a worker and a reviewer are of that kind. The [verification contract](global/skills/_internal/harness/reference/verification-contract.md) is guidance, enforced by the templates of the `harness` skill: no hook reads its evidence ledger, counts its rounds or blocks a tool call because of it (#1057).
+The rules for a review loop between an orchestrator, a worker and a reviewer are of that kind. The [verification contract](adapters/claude/skills/harness/reference/verification-contract.md) is guidance, enforced by the templates of the `harness` skill: no hook reads its evidence ledger, counts its rounds or blocks a tool call because of it (#1057).
 
 A guard decides by this rule:
 
@@ -293,7 +293,7 @@ To turn them on after setting up `~/.claude/memory-shared` by hand, re-run the i
 | `memory-integrity-check` | SessionStart | Prints a short `[memory]` health summary from local metadata, with no network call |
 | `memory-access-logger` | PostToolUse `Read` (async) | Logs the path of each read under the shared memory tree. On POSIX, the `if` rule `Read(~/.claude/**/memor*/**)` starts it only for memory directories, including a project memory symlink (#996). |
 
-See [docs/MEMORY_SYNC.md](docs/MEMORY_SYNC.md) for operations and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for why these stay.
+Cross-machine memory sync documentation was removed in #1135; see [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for why guard boundaries stay.
 
 ### 5. Session-End Housekeeping (SessionEnd)
 
