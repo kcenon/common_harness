@@ -465,17 +465,6 @@ if (Test-Path -LiteralPath $settingsJson -PathType Leaf) {
     }
 }
 
-# Core guard library verification (issue #586 regression guard).
-# Catches a backup that ships without the canonical .sh libraries the two
-# installers (install.sh / install.ps1) deploy from core/guards/lib/ to
-# ~/.claude/hooks/lib/ (#1077). The core dangerous-command-guard sources
-# tokenize-shell.sh and the core merge-gate-guard sources timeout-wrapper.sh;
-# missing files weaken the Bash-channel guards.
-$hookLibDir = Join-Path $BackupDir 'core' 'guards' 'lib'
-foreach ($lib in @('tokenize-shell.sh', 'timeout-wrapper.sh')) {
-    Test-FileExists (Join-Path $hookLibDir $lib) "core/guards/lib/$lib" | Out-Null
-}
-
 # ── Project settings file verification ───────────────────────
 
 Write-Host ""
@@ -697,29 +686,6 @@ function Test-SyncSettings {
         return
     }
 
-    # The installers leave the memory hooks out where memory sync is not set
-    # up (#1024), and write the guard ask mode the deployed file holds into it
-    # (#1094), so compare with the profile as this machine receives it. The
-    # installer's own helper builds it, in a child scope so that the functions
-    # and variables of install-manifest.ps1 stay out of this function.
-    $expected = Join-Path ([System.IO.Path]::GetTempPath()) "verify-settings_$([guid]::NewGuid()).json"
-    try {
-        Copy-Item -LiteralPath $Source -Destination $expected -Force -ErrorAction Stop
-        & {
-            . (Join-Path $ScriptDir 'install-manifest.ps1')
-            Set-GuardAskMode -SettingsPath $expected -Mode (Get-GuardAskModeOfSettings -Path $Destination)
-        }
-        $Source = $expected
-    }
-    catch {
-        # Reported as what it is: comparing with the unfiltered profile instead
-        # would show a correct install as a difference in hooks (#1056).
-        Write-ErrorMessage "FAIL: $label -- could not build the expected profile: $($_.Exception.Message)"
-        $script:SYNC_DIFF++
-        Remove-Item -LiteralPath $expected -Force -ErrorAction SilentlyContinue
-        return
-    }
-
     try {
         $src = Get-Content -Raw -LiteralPath $Source | ConvertFrom-Json
         $dst = Get-Content -Raw -LiteralPath $Destination | ConvertFrom-Json
@@ -728,9 +694,6 @@ function Test-SyncSettings {
         Write-ErrorMessage "DIFF: $label (unparseable JSON)"
         $script:SYNC_DIFF++
         return
-    }
-    finally {
-        Remove-Item -LiteralPath $expected -Force -ErrorAction SilentlyContinue
     }
 
     # A `_note` beside a matcher documents the profile and registers nothing.
@@ -828,20 +791,6 @@ $settingsSrc = Join-Path $BackupDir 'global' $settingsProfile
 if (Test-Path -LiteralPath $settingsSrc -PathType Leaf) {
     Test-SyncSettings -Source $settingsSrc -Destination (Join-Path $GlobalDst 'settings.json')
 }
-# Which guard ask mode is installed (#1094). Not a sync check: the mode is the
-# user's choice, and the check above already compares the profile of that mode.
-$installedSettings = Join-Path $GlobalDst 'settings.json'
-if (Test-Path -LiteralPath $installedSettings -PathType Leaf) {
-    $installedGuardMode = & {
-        . (Join-Path $ScriptDir 'install-manifest.ps1')
-        Get-GuardAskModeOfSettings -Path $installedSettings
-    }
-    switch ($installedGuardMode) {
-        'resolve' { Write-WarningMessage 'guard ask mode: resolve -- an ask the model can resolve is refused with the steps instead of reaching you (HOOKS.md, Guard ask mode)' }
-        'auto' { Write-WarningMessage 'guard ask mode: auto -- the asks without such steps, and every call no guard refuses, go to the auto mode classifier instead of you (HOOKS.md, Guard ask mode)' }
-        default { Write-InfoMessage 'guard ask mode: ask (the guards ask you to confirm)' }
-    }
-}
 
 # Global skills
 Write-Host ""
@@ -860,23 +809,14 @@ try {
 # .ps1 hooks and also receives .sh/.json for WSL and container parity
 # (install.ps1 Deploy-InstallHooks); POSIX receives .sh only (install.sh
 # deploy_install_hooks). Before #944 only the top-level .sh files were checked.
-# The Claude Code entries come from adapters/claude/hooks/, the core guards
-# they dot-source or source from core/guards/, and the libraries of the core
-# guards from core/guards/lib/ to hooks/lib/ (#1077).
 Write-Host ""
 Write-InfoMessage "글로벌 Hook 스크립트 동기화:"
 $globalHooksDir = Join-Path $BackupDir 'adapters' 'claude' 'hooks'
-$coreGuardsDir = Join-Path $BackupDir 'core' 'guards'
 $hookFilters = if ($IsWindows) { @('*.ps1', '*.sh', '*.json') } else { @('*.sh') }
 $hookLibFilters = if ($IsWindows) { @('*.ps1', '*.psm1', '*.sh') } else { @('*.sh') }
-$guardFilters = if ($IsWindows) { @('*.ps1', '*.sh') } else { @('*.sh') }
 Test-SyncTree -SourceDir $globalHooksDir -DestDir (Join-Path $GlobalDst 'hooks') -LabelPrefix 'hooks' -Filters $hookFilters
 Test-SyncTree -SourceDir (Join-Path $globalHooksDir 'lib') -DestDir (Join-Path $GlobalDst 'hooks' 'lib') `
     -LabelPrefix 'hooks/lib' -Filters $hookLibFilters
-Test-SyncTree -SourceDir $coreGuardsDir -DestDir (Join-Path $GlobalDst 'hooks' 'guards') `
-    -LabelPrefix 'hooks/guards' -Filters $guardFilters
-Test-SyncTree -SourceDir (Join-Path $coreGuardsDir 'lib') -DestDir (Join-Path $GlobalDst 'hooks' 'lib') `
-    -LabelPrefix 'hooks/lib' -Filters $guardFilters
 foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh')) {
     $src = Join-Path $BackupDir 'hooks' 'lib' $lib
     if (Test-Path -LiteralPath $src -PathType Leaf) {

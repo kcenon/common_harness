@@ -7,17 +7,17 @@
 # install.ps1 -Uninstall gemini removes it again (Uninstall-GeminiTarget).
 #
 # What it installs, under $env:GEMINI_HOME (default ~/.gemini):
-#   hooks/before-tool.ps1   the Gemini BeforeTool entry, from adapters/gemini/hooks/
-#   hooks/guards/*.ps1      the core guards, from core/guards/
 #   agents/*.md             the agent roles, from adapters/gemini/agents/
-#   settings.json           BeforeTool registration and context.fileName
+#   settings.json           context.fileName configuration
 #   GEMINI.md               the shared global instructions, rendered from
 #                           core/instructions/global.md.tmpl
 #   .install-manifest.json  SHA-256 of each file above, for local-edit checks
+#
+# settings.json is auto-merged non-destructively when an existing user file is
+# a valid JSON object (preserving all existing keys and hooks, ensuring
+# context.fileName includes AGENTS.md and GEMINI.md, and stripping any legacy
+# common-harness-guards BeforeTool entry left by an earlier install).
 
-$script:GeminiTargetEntry = 'before-tool.ps1'
-# Gemini CLI hook timeout is in milliseconds (default 60000).
-$script:GeminiTargetTimeoutMs = 30000
 $script:GeminiTargetSettingsAside = 'settings.json.claude-config'
 $script:GeminiTargetMdAside = 'GEMINI.md.claude-config'
 
@@ -32,25 +32,9 @@ function Write-GeminiNote {
 }
 
 function New-GeminiTargetSettingsJson {
-    param([Parameter(Mandatory)][string]$EntryPath)
     $doc = [ordered]@{
         context = [ordered]@{
             fileName = @('AGENTS.md', 'GEMINI.md')
-        }
-        hooks   = [ordered]@{
-            BeforeTool = @(
-                [ordered]@{
-                    matcher = 'run_shell_command'
-                    hooks   = @(
-                        [ordered]@{
-                            name    = 'common-harness-guards'
-                            type    = 'command'
-                            command = "pwsh -NoProfile -File `"$EntryPath`""
-                            timeout = $script:GeminiTargetTimeoutMs
-                        }
-                    )
-                }
-            )
         }
     }
     return ($doc | ConvertTo-Json -Depth 8)
@@ -92,11 +76,17 @@ function Set-GeminiTargetOwnedFile {
     return 'aside'
 }
 
+function Test-GeminiLegacyHookEntry {
+    param($Entry)
+    if (-not ($Entry -is [System.Collections.IDictionary])) { return $false }
+    if ($Entry['name'] -eq 'common-harness-guards') { return $true }
+    $cmd = $Entry['command']
+    return (($cmd -is [string]) -and ($cmd.Contains('before-tool.sh') -or $cmd.Contains('before-tool.ps1')))
+}
+
 function Merge-GeminiTargetSettings {
     param(
-        [Parameter(Mandatory)][string]$ExistingPath,
-        [Parameter(Mandatory)][string]$NewFile,
-        [Parameter(Mandatory)][string]$EntryPath
+        [Parameter(Mandatory)][string]$ExistingPath
     )
     try {
         $raw = Get-Content -LiteralPath $ExistingPath -Raw -ErrorAction Stop
@@ -108,27 +98,7 @@ function Merge-GeminiTargetSettings {
         return 'invalid'
     }
 
-    $hasHook = $false
-    if ($doc.Contains('hooks') -and ($doc['hooks'] -is [System.Collections.IDictionary]) -and
-        $doc['hooks'].Contains('BeforeTool') -and ($doc['hooks']['BeforeTool'] -is [System.Collections.IEnumerable]) -and
-        -not ($doc['hooks']['BeforeTool'] -is [string])) {
-        foreach ($group in $doc['hooks']['BeforeTool']) {
-            if ($group -is [System.Collections.IDictionary] -and $group.Contains('hooks') -and
-                ($group['hooks'] -is [System.Collections.IEnumerable]) -and -not ($group['hooks'] -is [string])) {
-                foreach ($h in $group['hooks']) {
-                    if ($h -is [System.Collections.IDictionary] -and
-                        $h['type'] -eq 'command' -and
-                        ($h['command'] -is [string]) -and
-                        $h['command'].Contains($EntryPath)) {
-                        $hasHook = $true
-                        break
-                    }
-                }
-            }
-            if ($hasHook) { break }
-        }
-    }
-
+    $changed = $false
     $hasContext = $false
     if ($doc.Contains('context') -and ($doc['context'] -is [System.Collections.IDictionary]) -and
         $doc['context'].Contains('fileName') -and ($doc['context']['fileName'] -is [System.Collections.IEnumerable]) -and
@@ -139,43 +109,75 @@ function Merge-GeminiTargetSettings {
         }
     }
 
-    if ($hasHook -and $hasContext) {
+    if (-not $hasContext) {
+        $changed = $true
+        if (-not $doc.Contains('context') -or -not ($doc['context'] -is [System.Collections.IDictionary])) {
+            $doc['context'] = [ordered]@{}
+        }
+        $fileList = [System.Collections.Generic.List[object]]::new()
+        if ($doc['context'].Contains('fileName')) {
+            $fn = $doc['context']['fileName']
+            if ($fn -is [string]) {
+                $fileList.Add($fn)
+            } elseif ($fn -is [System.Collections.IEnumerable]) {
+                foreach ($item in $fn) { $fileList.Add($item) }
+            }
+        }
+        foreach ($req in @('AGENTS.md', 'GEMINI.md')) {
+            if (-not ($fileList -contains $req)) {
+                $fileList.Add($req)
+            }
+        }
+        $doc['context']['fileName'] = @($fileList.ToArray())
+    }
+
+    if ($doc.Contains('hooks') -and ($doc['hooks'] -is [System.Collections.IDictionary]) -and
+        $doc['hooks'].Contains('BeforeTool') -and ($doc['hooks']['BeforeTool'] -is [System.Collections.IEnumerable]) -and
+        -not ($doc['hooks']['BeforeTool'] -is [string])) {
+        $newGroups = [System.Collections.Generic.List[object]]::new()
+        $btChanged = $false
+        foreach ($group in $doc['hooks']['BeforeTool']) {
+            if ($group -is [System.Collections.IDictionary] -and $group.Contains('hooks') -and
+                ($group['hooks'] -is [System.Collections.IEnumerable]) -and -not ($group['hooks'] -is [string])) {
+                $kept = [System.Collections.Generic.List[object]]::new()
+                $origCount = 0
+                foreach ($h in $group['hooks']) {
+                    $origCount++
+                    if (-not (Test-GeminiLegacyHookEntry $h)) {
+                        $kept.Add($h)
+                    }
+                }
+                if ($kept.Count -ne $origCount) {
+                    $btChanged = $true
+                    if ($kept.Count -gt 0) {
+                        $groupCopy = [ordered]@{}
+                        foreach ($k in $group.Keys) { $groupCopy[$k] = $group[$k] }
+                        $groupCopy['hooks'] = @($kept.ToArray())
+                        $newGroups.Add($groupCopy)
+                    }
+                } else {
+                    $newGroups.Add($group)
+                }
+            } else {
+                $newGroups.Add($group)
+            }
+        }
+        if ($btChanged) {
+            $changed = $true
+            if ($newGroups.Count -gt 0) {
+                $doc['hooks']['BeforeTool'] = @($newGroups.ToArray())
+            } else {
+                $doc['hooks'].Remove('BeforeTool')
+            }
+            if ($doc['hooks'].Count -eq 0) {
+                $doc.Remove('hooks')
+            }
+        }
+    }
+
+    if (-not $changed) {
         return 'current'
     }
-
-    $genDoc = (Get-Content -LiteralPath $NewFile -Raw) | ConvertFrom-Json -AsHashtable
-
-    if (-not $doc.Contains('context') -or -not ($doc['context'] -is [System.Collections.IDictionary])) {
-        $doc['context'] = [ordered]@{}
-    }
-    $fileList = [System.Collections.Generic.List[object]]::new()
-    if ($doc['context'].Contains('fileName')) {
-        $fn = $doc['context']['fileName']
-        if ($fn -is [string]) {
-            $fileList.Add($fn)
-        } elseif ($fn -is [System.Collections.IEnumerable]) {
-            foreach ($item in $fn) { $fileList.Add($item) }
-        }
-    }
-    foreach ($req in @('AGENTS.md', 'GEMINI.md')) {
-        if (-not ($fileList -contains $req)) {
-            $fileList.Add($req)
-        }
-    }
-    $doc['context']['fileName'] = @($fileList.ToArray())
-
-    if (-not $doc.Contains('hooks') -or -not ($doc['hooks'] -is [System.Collections.IDictionary])) {
-        $doc['hooks'] = [ordered]@{}
-    }
-    $beforeList = [System.Collections.Generic.List[object]]::new()
-    if ($doc['hooks'].Contains('BeforeTool') -and ($doc['hooks']['BeforeTool'] -is [System.Collections.IEnumerable]) -and
-        -not ($doc['hooks']['BeforeTool'] -is [string])) {
-        foreach ($g in $doc['hooks']['BeforeTool']) { $beforeList.Add($g) }
-    }
-    if (-not $hasHook) {
-        foreach ($g in $genDoc['hooks']['BeforeTool']) { $beforeList.Add($g) }
-    }
-    $doc['hooks']['BeforeTool'] = @($beforeList.ToArray())
 
     $tmp = Join-Path (Split-Path -Parent $ExistingPath) ".settings.json.tmp.$([guid]::NewGuid())"
     try {
@@ -193,8 +195,7 @@ function Merge-GeminiTargetSettings {
 function Set-GeminiTargetSettingsFile {
     param(
         [Parameter(Mandatory)][string]$NewFile,
-        [Parameter(Mandatory)][string]$GeminiHome,
-        [Parameter(Mandatory)][string]$EntryPath
+        [Parameter(Mandatory)][string]$GeminiHome
     )
     $name = 'settings.json'
     $aside = $script:GeminiTargetSettingsAside
@@ -220,7 +221,7 @@ function Set-GeminiTargetSettingsFile {
         return 'updated'
     }
     if ($stored) { Add-ManifestManagedKey -Key $name }
-    $mergeResult = Merge-GeminiTargetSettings -ExistingPath $dest -NewFile $NewFile -EntryPath $EntryPath
+    $mergeResult = Merge-GeminiTargetSettings -ExistingPath $dest
     if ($mergeResult -eq 'merged' -or $mergeResult -eq 'current') {
         $asideDest = Join-Path $GeminiHome $aside
         if (Test-Path -LiteralPath $asideDest -PathType Leaf) {
@@ -260,12 +261,9 @@ function Install-GeminiTarget {
     )
 
     $geminiHome = Get-GeminiTargetHome
-    $hooksDir = Join-Path $geminiHome 'hooks'
-    $entrySrc = Join-Path $RepoDir 'adapters' 'gemini' 'hooks' $script:GeminiTargetEntry
-    $guardsSrc = Join-Path $RepoDir 'core' 'guards'
-    if (-not (Test-Path -LiteralPath $entrySrc -PathType Leaf) -or
-        -not (Test-Path -LiteralPath (Join-Path $guardsSrc 'dangerous-command-guard.ps1') -PathType Leaf)) {
-        throw "Gemini target: source missing ($entrySrc or core/guards/)"
+    $agentsSrc = Join-Path $RepoDir 'adapters' 'gemini' 'agents'
+    if (-not (Test-Path -LiteralPath $agentsSrc -PathType Container)) {
+        throw "Gemini target: source missing ($agentsSrc)"
     }
 
     $prevManifest = $env:MANIFEST_PATH
@@ -273,17 +271,14 @@ function Install-GeminiTarget {
     $env:MANIFEST_PATH = Join-Path $geminiHome '.install-manifest.json'
     Reset-ManifestManagedKeys
     try {
-        New-Item -ItemType Directory -Path (Join-Path $hooksDir 'guards') -Force | Out-Null
-        $null = Invoke-ManifestTrackedCopy -Src $entrySrc -Dest (Join-Path $hooksDir $script:GeminiTargetEntry) -Key "hooks/$($script:GeminiTargetEntry)"
-        Copy-ManifestFiles -SourceDir $guardsSrc -DestinationDir (Join-Path $hooksDir 'guards') -KeyPrefix 'hooks/guards' -Filters @('*.ps1')
-        Copy-ManifestFiles -SourceDir (Join-Path $RepoDir 'adapters' 'gemini' 'agents') -DestinationDir (Join-Path $geminiHome 'agents') -KeyPrefix 'agents' -Filters @('*.md')
+        New-Item -ItemType Directory -Path $geminiHome -Force | Out-Null
+        Copy-ManifestFiles -SourceDir $agentsSrc -DestinationDir (Join-Path $geminiHome 'agents') -KeyPrefix 'agents' -Filters @('*.md')
 
         $newJson = Join-Path ([System.IO.Path]::GetTempPath()) "gemini-settings-$([guid]::NewGuid()).json"
-        $entryPath = Join-Path $hooksDir $script:GeminiTargetEntry
         try {
             $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-            [System.IO.File]::WriteAllText($newJson, (New-GeminiTargetSettingsJson -EntryPath $entryPath) + "`n", $utf8NoBom)
-            $placed = Set-GeminiTargetSettingsFile -NewFile $newJson -GeminiHome $geminiHome -EntryPath $entryPath
+            [System.IO.File]::WriteAllText($newJson, (New-GeminiTargetSettingsJson) + "`n", $utf8NoBom)
+            $placed = Set-GeminiTargetSettingsFile -NewFile $newJson -GeminiHome $geminiHome
         } finally {
             Remove-Item -LiteralPath $newJson -Force -ErrorAction SilentlyContinue
         }
@@ -294,7 +289,6 @@ function Install-GeminiTarget {
         $script:ManifestManagedKeys = $prevKeys
     }
 
-    Write-GeminiNote "Gemini guards installed in $hooksDir (entry, guards/)" 'Green'
     Write-GeminiNote "Gemini agent roles installed in $(Join-Path $geminiHome 'agents')" 'Green'
     switch ($placed) {
         'new'     { Write-GeminiNote "Gemini settings.json written: $(Join-Path $geminiHome 'settings.json')" 'Green' }
@@ -303,9 +297,9 @@ function Install-GeminiTarget {
         'current' { Write-GeminiNote "Gemini settings.json already current: $(Join-Path $geminiHome 'settings.json')" }
         'aside' {
             Write-GeminiNote 'Gemini settings.json kept: it is not a valid JSON object.' 'Yellow'
-            Write-GeminiNote "  The registration was written to $(Join-Path $geminiHome $script:GeminiTargetSettingsAside) instead." 'Yellow'
+            Write-GeminiNote "  The configuration was written to $(Join-Path $geminiHome $script:GeminiTargetSettingsAside) instead." 'Yellow'
             Write-Host "  Fix the JSON syntax in $(Join-Path $geminiHome 'settings.json') and re-run, or merge"
-            Write-Host "  hooks.BeforeTool and context.fileName from $(Join-Path $geminiHome $script:GeminiTargetSettingsAside)."
+            Write-Host "  context.fileName from $(Join-Path $geminiHome $script:GeminiTargetSettingsAside)."
         }
     }
     $geminiMd = Join-Path $geminiHome 'GEMINI.md'
@@ -341,47 +335,72 @@ function Compare-GeminiTargetFile {
 function Test-GeminiTarget {
     param([Parameter(Mandatory)][string]$RepoDir)
     $geminiHome = Get-GeminiTargetHome
-    $hooksDir = Join-Path $geminiHome 'hooks'
     $counts = @{ Ok = 0; Diff = 0; Miss = 0 }
 
     Write-GeminiNote "Gemini target: $geminiHome"
-    Compare-GeminiTargetFile (Join-Path $RepoDir 'adapters' 'gemini' 'hooks' $script:GeminiTargetEntry) (Join-Path $hooksDir $script:GeminiTargetEntry) "gemini hooks/$($script:GeminiTargetEntry)" $counts
-    Get-ChildItem -LiteralPath (Join-Path $RepoDir 'core' 'guards') -Filter '*.ps1' -File | Sort-Object Name | ForEach-Object {
-        Compare-GeminiTargetFile $_.FullName (Join-Path $hooksDir 'guards' $_.Name) "gemini hooks/guards/$($_.Name)" $counts
-    }
     Get-ChildItem -LiteralPath (Join-Path $RepoDir 'adapters' 'gemini' 'agents') -Filter '*.md' -File | Sort-Object Name | ForEach-Object {
         Compare-GeminiTargetFile $_.FullName (Join-Path $geminiHome 'agents' $_.Name) "gemini agents/$($_.Name)" $counts
     }
 
-    # Verify settings.json registration
-    $entryPath = Join-Path $hooksDir $script:GeminiTargetEntry
+    # Verify settings.json context.fileName and absence of legacy BeforeTool guard hook
     $settingsPath = Join-Path $geminiHome 'settings.json'
     $asidePath = Join-Path $geminiHome $script:GeminiTargetSettingsAside
-    $regLabel = 'gemini settings.json (BeforeTool registration)'
-    $registered = $false
-    if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+    $regLabel = 'gemini settings.json (context.fileName)'
+    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+        if (Test-Path -LiteralPath $asidePath -PathType Leaf) {
+            Write-GeminiNote "DIFF: $regLabel -- configuration is in $asidePath, not settings.json" 'Red'
+            $counts.Diff++
+        } else {
+            Write-GeminiNote "MISS: $regLabel" 'Yellow'
+            $counts.Miss++
+        }
+    } else {
+        $hasContext = $false
+        $hasLegacy = $false
+        $parsedOk = $false
         try {
-            $parsed = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json -ErrorAction Stop
-            foreach ($group in @($parsed.hooks.BeforeTool)) {
-                foreach ($h in @($group.hooks)) {
-                    if ($h.type -eq 'command' -and $h.command -is [string] -and $h.command.Contains($entryPath)) {
-                        $registered = $true
-                        break
+            $parsed = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+            if ($parsed -is [System.Collections.IDictionary]) {
+                $parsedOk = $true
+                if ($parsed.Contains('context') -and ($parsed['context'] -is [System.Collections.IDictionary]) -and
+                    $parsed['context'].Contains('fileName') -and ($parsed['context']['fileName'] -is [System.Collections.IEnumerable]) -and
+                    -not ($parsed['context']['fileName'] -is [string])) {
+                    $fn = @($parsed['context']['fileName'])
+                    if (($fn -contains 'AGENTS.md') -and ($fn -contains 'GEMINI.md')) {
+                        $hasContext = $true
                     }
                 }
-                if ($registered) { break }
+                if ($parsed.Contains('hooks') -and ($parsed['hooks'] -is [System.Collections.IDictionary]) -and
+                    $parsed['hooks'].Contains('BeforeTool') -and ($parsed['hooks']['BeforeTool'] -is [System.Collections.IEnumerable]) -and
+                    -not ($parsed['hooks']['BeforeTool'] -is [string])) {
+                    foreach ($group in $parsed['hooks']['BeforeTool']) {
+                        if ($group -is [System.Collections.IDictionary] -and $group.Contains('hooks') -and
+                            ($group['hooks'] -is [System.Collections.IEnumerable]) -and -not ($group['hooks'] -is [string])) {
+                            foreach ($h in $group['hooks']) {
+                                if (Test-GeminiLegacyHookEntry $h) {
+                                    $hasLegacy = $true
+                                    break
+                                }
+                            }
+                        }
+                        if ($hasLegacy) { break }
+                    }
+                }
             }
         } catch { }
-    }
-    if ($registered) {
-        Write-GeminiNote "SYNC: $regLabel" 'Green'
-        $counts.Ok++
-    } elseif (Test-Path -LiteralPath $asidePath -PathType Leaf) {
-        Write-GeminiNote "DIFF: $regLabel -- not registered in settings.json; merge $asidePath into it (docs/guides/GEMINI.md)" 'Red'
-        $counts.Diff++
-    } else {
-        Write-GeminiNote "MISS: $regLabel" 'Yellow'
-        $counts.Miss++
+        if ($hasLegacy) {
+            Write-GeminiNote "DIFF: $regLabel -- settings.json still registers removed before-tool hook; re-run install to clean it up" 'Red'
+            $counts.Diff++
+        } elseif ($parsedOk -and $hasContext) {
+            Write-GeminiNote "SYNC: $regLabel" 'Green'
+            $counts.Ok++
+        } elseif (Test-Path -LiteralPath $asidePath -PathType Leaf) {
+            Write-GeminiNote "DIFF: $regLabel -- not configured in settings.json; merge $asidePath into it (docs/guides/GEMINI.md)" 'Red'
+            $counts.Diff++
+        } else {
+            Write-GeminiNote "DIFF: $regLabel -- missing context.fileName (AGENTS.md, GEMINI.md)" 'Red'
+            $counts.Diff++
+        }
     }
 
     # Verify GEMINI.md
@@ -439,10 +458,9 @@ function Uninstall-GeminiTarget {
         $env:MANIFEST_PATH = $prevManifest
     }
     $settingsPath = Join-Path $geminiHome 'settings.json'
-    $entryPath = Join-Path $geminiHome 'hooks' $script:GeminiTargetEntry
     if ((Test-Path -LiteralPath $settingsPath -PathType Leaf) -and
-        ([System.IO.File]::ReadAllText($settingsPath)).Contains($entryPath)) {
-        Write-GeminiNote "$settingsPath still registers $entryPath; remove that BeforeTool group by hand." 'Yellow'
+        ([System.IO.File]::ReadAllText($settingsPath) -match 'before-tool\.(sh|ps1)|common-harness-guards')) {
+        Write-GeminiNote "$settingsPath still references removed before-tool hook; remove that BeforeTool group by hand." 'Yellow'
     }
     Write-GeminiNote "Left in place: any user-edited $settingsPath or $(Join-Path $geminiHome 'GEMINI.md'), ~/.agents/ and every other tool's files."
 }

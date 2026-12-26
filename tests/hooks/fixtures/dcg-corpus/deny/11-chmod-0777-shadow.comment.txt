@@ -1,1 +1,0 @@
-Octal-prefixed chmod 0777 on /etc/shadow.

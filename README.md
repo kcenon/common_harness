@@ -46,7 +46,7 @@ For detailed scenarios, see [Use Cases and FAQ](docs/guides/USE_CASES.md).
 
 Install common_harness and your coding agent gains these capabilities. Claude Code gets all of them; what Codex CLI gets is in [docs/guides/CODEX.md](docs/guides/CODEX.md).
 
-**Security** — `.env`, `.pem`, and credentials are automatically blocked from being read or written. Irreversible commands like `rm -rf /` are denied, and destructive ones like `git reset --hard` or `git push --force` ask for confirmation first.
+**Security** — `.env`, `.pem`, and credentials are blocked from being read or written via native `permissions.deny` rules and OS sandboxing, while `rm -rf /`, `rm -rf ~`, `chmod 777`, `gh repo delete`, and direct pushes to protected branches are blocked by native deny rules, Codex `rules/default.rules`, and Git hooks.
 
 **Auto-formatting** — With the `common-harness` plugin installed, code is formatted after every edit: Python (black), TypeScript (prettier), Go (gofmt), Rust (rustfmt), C++ (clang-format), Kotlin (ktlint).
 
@@ -88,7 +88,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # behavioral guardrai
 
 Non-interactive installs, private forks, Git clone, Windows notes, enterprise settings, `CLAUDE.local.md`, and environment variables are covered in the [Installation Guide](docs/guides/INSTALLATION.md).
 
-From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `~/.agents/` and registers the same command guards for Codex CLI under `~/.codex/` (`--tools claude,codex` installs both tools). Without `--tools` the installer takes the tools found on the machine, so Codex CLI on `PATH` now gets its adapter too. The guards run once trusted in Codex's `/hooks`. See [docs/guides/CODEX.md](docs/guides/CODEX.md).
+From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `~/.agents/` and configures Codex CLI under `~/.codex/` (agent roles, `AGENTS.md`, `config.toml` template, and native `rules/default.rules`; `--tools claude,codex` installs both tools). Without `--tools` the installer detects the tools available on `PATH` or via prior manifests. See [docs/guides/CODEX.md](docs/guides/CODEX.md).
 
 ---
 
@@ -101,14 +101,14 @@ From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `
 | Automatic behavior, rules, skills, agents, MCP, scripts, git hooks | [docs/guides/FEATURES.md](docs/guides/FEATURES.md) |
 | Use cases and FAQ | [docs/guides/USE_CASES.md](docs/guides/USE_CASES.md) |
 | Hooks reference | [HOOKS.md](HOOKS.md) |
-| Codex CLI guards: install, trust step, config template, command rules, port comparison | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
-| Gemini CLI adapter: install, BeforeTool guards, subagents, settings preservation | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
+| Codex CLI adapter: install, agent roles, config template, command rules | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Gemini CLI adapter: install, subagents, settings auto-merge | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
 | Prerequisites and compatibility | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Installer internals (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | Branch model and release workflow | [docs/branching-strategy.md](docs/branching-strategy.md) |
 | Official vs custom features | [docs/CUSTOM_EXTENSIONS.md](docs/CUSTOM_EXTENSIONS.md) |
 | Context size and per-skill consumption | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
-| Threat model (Codex guards, guard ask mode) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| Threat model (native hard boundaries, sandbox, installer supply chain) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README rules and the lint that enforces them | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
 | Documentation index | [docs/README.md](docs/README.md) |
 | Release notes | [CHANGELOG.md](CHANGELOG.md) |

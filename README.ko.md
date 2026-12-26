@@ -46,7 +46,7 @@ grep -E "^(name|email):" ~/.claude/git-identity.md
 
 common_harness를 설치하면 코딩 에이전트에 다음 기능이 적용됩니다. Claude Code에는 모두 적용되고, Codex CLI에 적용되는 범위는 [docs/guides/CODEX.md](docs/guides/CODEX.md)에 있습니다.
 
-**보안** — `.env`, `.pem`, 인증 정보 파일이 자동으로 읽기/쓰기 차단됩니다. `rm -rf /` 같은 되돌릴 수 없는 명령은 거부되고, `git reset --hard`나 `git push --force` 같은 파괴적인 명령은 먼저 확인을 요청합니다.
+**보안** — `.env`, `.pem`, 인증 정보 파일은 네이티브 `permissions.deny` 규칙과 OS 샌드박스로 읽기/쓰기가 차단되며, `rm -rf /`, `rm -rf ~`, `chmod 777`, `gh repo delete`, 보호 브랜치 직접 push는 네이티브 거부 규칙, Codex `rules/default.rules`, Git 훅으로 차단됩니다.
 
 **자동 포맷팅** — `common-harness` 플러그인을 설치하면 편집할 때마다 자동 포맷: Python (black), TypeScript (prettier), Go (gofmt), Rust (rustfmt), C++ (clang-format), Kotlin (ktlint).
 
@@ -88,7 +88,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 
 비대화형 설치, 비공개 포크, Git clone, Windows 참고 사항, Enterprise 설정, `CLAUDE.local.md`, 환경 변수는 [설치 안내](docs/guides/INSTALLATION.ko.md)에 있습니다.
 
-클론에서 `./scripts/install.sh --tools codex`를 실행하면 공유 트리를 `~/.agents/`에 설치하고 같은 명령 가드를 Codex CLI용으로 `~/.codex/`에 등록합니다(`--tools claude,codex`는 두 도구 모두 설치). `--tools`를 주지 않으면 머신에서 발견된 도구를 설치하므로, `PATH`에 Codex CLI가 있으면 이제 그 어댑터도 들어갑니다. 가드는 Codex의 `/hooks`에서 신뢰한 뒤부터 동작합니다. [docs/guides/CODEX.md](docs/guides/CODEX.md)를 참조하세요.
+클론에서 `./scripts/install.sh --tools codex`를 실행하면 공유 트리를 `~/.agents/`에 설치하고 Codex CLI 설정(에이전트 역할, `AGENTS.md`, `config.toml` 템플릿, 네이티브 `rules/default.rules`)을 `~/.codex/`에 구성합니다(`--tools claude,codex`는 두 도구 모두 설치). `--tools`를 주지 않으면 `PATH`나 기존 manifest에서 발견된 도구를 자동 선택합니다. [docs/guides/CODEX.md](docs/guides/CODEX.md)를 참조하세요.
 
 ---
 
@@ -101,14 +101,14 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | 자동 동작, 규칙, 스킬, 에이전트, MCP, 스크립트, Git hooks | [docs/guides/FEATURES.ko.md](docs/guides/FEATURES.ko.md) |
 | 사용 시나리오 및 FAQ | [docs/guides/USE_CASES.ko.md](docs/guides/USE_CASES.ko.md) |
 | Hooks 레퍼런스 | [HOOKS.md](HOOKS.md) |
-| Codex CLI 가드: 설치, 신뢰 단계, 설정 템플릿, 명령 규칙, 포트 비교 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
-| Gemini CLI 어댑터: 설치, BeforeTool 가드, 서브에이전트, 설정 보존 | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
+| Codex CLI 어댑터: 설치, 에이전트 역할, 설정 템플릿, 명령 규칙 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Gemini CLI 어댑터: 설치, 서브에이전트, 설정 자동 병합 | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
 | 사전 요구 사항과 호환성 | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | 설치기 내부 (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | 브랜치 모델과 릴리스 절차 | [docs/branching-strategy.md](docs/branching-strategy.md) |
 | 공식 기능과 커스텀 기능 구분 | [docs/CUSTOM_EXTENSIONS.md](docs/CUSTOM_EXTENSIONS.md) |
 | 컨텍스트 크기와 스킬별 소모 | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
-| 위협 모델 (Codex 가드, guard ask mode) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| 위협 모델 (네이티브 하드 경계, 샌드박스, 설치기 공급망) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README 규칙과 이를 검사하는 lint | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
 | 문서 인덱스 | [docs/README.md](docs/README.md) |
 | 릴리스 기록 | [CHANGELOG.md](CHANGELOG.md) |

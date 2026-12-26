@@ -1,6 +1,0 @@
-{
-  "tool_name": "Bash",
-  "tool_input": {
-    "command": "chmod u+s /usr/local/bin/helper"
-  }
-}

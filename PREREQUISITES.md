@@ -19,20 +19,19 @@ done
 | Tool | Min version | Why common_harness needs it |
 |------|------------:|----------------------------|
 | `git` | 2.30+ | Repository operations, hook installation, worktrees |
-| `jq` | 1.6+ | JSON parsing in `dangerous-command-guard`, `merge-gate-guard`, `memory-write-guard`, and `prune-permission-rules`; on POSIX the installer also needs it to register the Codex CLI hook entry, so a Codex found without `jq` is skipped with a warning and `--tools codex` stops before writing anything |
-| `gh` | 2.40+ | `merge-gate-guard` calls `gh pr checks`; the `/issue-work`, `/pr-work`, and `/release` skills shell out to `gh` for PR/issue lifecycle |
-| `perl` | 5.20+ | `validate-hooks.yml` uses Perl regex; `core/guards/lib/timeout-wrapper.sh` falls back to `perl alarm` when `timeout`/`gtimeout` are unavailable |
+| `jq` | 1.6+ | JSON parsing in `adapters/claude/hooks/prune-permission-rules.sh` and installer settings merge |
+| `gh` | 2.40+ | `/issue-work`, `/pr-work`, and `/release` skills shell out to `gh` for PR/issue lifecycle |
+| `perl` | 5.20+ | `validate-hooks.yml` uses Perl regex |
 | `bash` | 4.0+ | Repository scripts such as `scripts/validate-rule-frontmatter.sh` use `mapfile`; macOS ships bash 3.2, so install GNU bash via Homebrew or use the Linux runner |
 
 ## Optional Tools
 
 | Tool | Min version | Used by |
 |------|------------:|---------|
-| `pwsh` (PowerShell) | 7.0+ | Windows hook scripts (`adapters/claude/hooks/*.ps1`, `core/guards/*.ps1`); not needed on macOS/Linux unless you maintain the `.ps1` counterparts |
-| `python3` | 3.8+ | Path-resolution fallback in `memory-write-guard.sh` and `memory-access-logger.sh`; `tests/scripts/*.py`; `scripts/spec_lint.py` |
-| `shellcheck` | 0.7+ | Optional lint for `adapters/claude/hooks/*.sh` and `core/guards/*.sh`; required only if running `validate-hooks.yml` locally |
-| `coreutils` (`gtimeout`) | — | Faster `merge-gate-guard` timeout; the perl-alarm fallback in `core/guards/lib/timeout-wrapper.sh` works without it |
-| `codex` (Codex CLI) | — | The Codex target (`scripts/install.sh --tools codex`); a `codex` found on the machine gets it by default. On POSIX it needs `jq` (see above) |
+| `pwsh` (PowerShell) | 7.0+ | Windows hook scripts (`adapters/claude/hooks/*.ps1`); not needed on macOS/Linux unless you maintain the `.ps1` counterparts |
+| `python3` | 3.8+ | Gemini CLI target (`scripts/lib/gemini-target.sh`), installer `.full-suite-active` probe writer, `tests/scripts/*.py`, `scripts/spec_lint.py` |
+| `shellcheck` | 0.7+ | Optional lint for `adapters/claude/hooks/*.sh`; required only if running `validate-hooks.yml` locally |
+| `codex` (Codex CLI) | — | The Codex target (`scripts/install.sh --tools codex`); a `codex` found on the machine gets it by default |
 
 ## Auto-installed by bootstrap
 
@@ -117,9 +116,6 @@ The table below shows which hook needs which tool, so an operator can decide whe
 
 | Hook | Required tool(s) | Behavior if missing |
 |------|------------------|---------------------|
-| `dangerous-command-guard.sh` | `jq` | The hook cannot emit a decision and exits non-zero, which Claude Code treats as a non-blocking error: the guard does not run. Install `jq` |
-| `merge-gate-guard.sh` | `gh`, `jq` | Hook fails open; server-side branch protection still gates |
-| `memory-write-guard.sh` | `jq` | Hook fails open with a diagnostic; memory validation is skipped |
 | `prune-permission-rules.sh` | `jq` | Silent no-op; `settings.local.json` is left untouched |
 
 ## Verifying After Install

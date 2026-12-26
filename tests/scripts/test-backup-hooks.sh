@@ -37,15 +37,14 @@ new_repo() {
     cp "$REPO_ROOT/scripts/lib/safe-rm.sh" "$1/scripts/lib/"
 }
 
-# A home as the installer leaves it: entries, core guards and libraries.
+# A home as the installer leaves it: entry scripts and shared hook libraries.
 H="$WORK/home"
 REPO="$H/claude_config_backup"
 new_repo "$REPO"
-mkdir -p "$H/.claude/hooks/guards" "$H/.claude/hooks/lib"
+mkdir -p "$H/.claude/hooks/lib"
 echo "# global" > "$H/.claude/CLAUDE.md"
-echo "# edited by the user" > "$H/.claude/hooks/dangerous-command-guard.sh"
-echo "# core" > "$H/.claude/hooks/guards/dangerous-command-guard.sh"
-echo "# lib" > "$H/.claude/hooks/lib/tokenize-shell.sh"
+echo "# edited by the user" > "$H/.claude/hooks/prune-permission-rules.sh"
+echo "# lib" > "$H/.claude/hooks/lib/validate-commit-message.sh"
 
 # Type 1 (global only), keeping the timestamped backup ("n").
 printf '1\nn\n' | HOME="$H" bash "$REPO/scripts/backup.sh" > "$OUT" 2>&1
@@ -59,11 +58,11 @@ check "CLAUDE.md is backed up" '[ -n "$(find "$REPO" -path "*/global/CLAUDE.md")
 # Catches: hooks copied back into a directory nothing installs from.
 check "no hooks directory is created in the backup" '[ -z "$(find "$REPO" -name hooks)" ]'
 check "no hook script is copied anywhere in the backup" \
-    '[ -z "$(find "$REPO" -name "dangerous-command-guard.sh" -o -name "tokenize-shell.sh")" ]'
+    '[ -z "$(find "$REPO" -name "prune-permission-rules.sh" -o -name "validate-commit-message.sh")" ]'
 # Catches: hooks dropped without telling the user where an edit belongs.
 check "the output says hooks are not backed up" 'grep -q "Hook scripts are not backed up" "$OUT"'
-check "the output names verify and the source directories" \
-    'grep -q "verify.sh" "$OUT" && grep -q "adapters/claude/hooks" "$OUT" && grep -q "core/guards" "$OUT"'
+check "the output names verify and the source directory" \
+    'grep -q "verify.sh" "$OUT" && grep -q "adapters/claude/hooks" "$OUT"'
 
 # Type 1, replacing the stored backup ("y").
 printf '1\ny\n' | HOME="$H" bash "$REPO/scripts/backup.sh" > "$OUT" 2>&1

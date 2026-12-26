@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $pwshPath = (Get-Process -Id $PID).Path
 $sep = [System.IO.Path]::PathSeparator
 $saved = @{}
-foreach ($name in 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL') {
+foreach ($name in 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'GEMINI_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL') {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
@@ -91,10 +91,10 @@ try {
     New-FakeCommand $claudeBin 'npm'
     New-FakeCommand $codexBin 'codex'
     $sysPath = @($saved['PATH'] -split [regex]::Escape([string]$sep) | Where-Object {
-        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude' })
+        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude', 'gemini' })
     }) -join $sep
     $env:PATH = "$claudeBin$sep$sysPath"
-    foreach ($name in 'CODEX_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL') {
+    foreach ($name in 'CODEX_HOME', 'GEMINI_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     $env:AGENT_LANGUAGE = 'english'
@@ -199,7 +199,7 @@ try {
     $r = Invoke-Child $hd $Installer @('-Uninstall', 'codex')
     if (-not (Check ($r.Code -eq 0) '-Uninstall codex exits 0')) { $r.Out | Write-Host }
     # Defect: the uninstall leaves the adapter's files, or deletes an edited one.
-    $null = Check (-not (Test-Path -LiteralPath (Join-Path $hd '.codex' 'hooks')) -and -not (Test-Path -LiteralPath (Join-Path $hd '.codex' 'hooks.json')) -and -not (Test-Path -LiteralPath (Join-Path $hd '.codex' 'AGENTS.md'))) "the Codex adapter's files are gone"
+    $null = Check (-not (Test-Path -LiteralPath (Join-Path $hd '.codex' 'rules' 'default.rules')) -and -not (Test-Path -LiteralPath (Join-Path $hd '.codex' 'AGENTS.md')) -and -not (Test-Path -LiteralPath (Join-Path $hd '.codex' 'agents' 'code-reviewer.toml'))) "the Codex adapter's files are gone"
     $null = Check ((Get-Content -Raw -LiteralPath (Join-Path $hd '.codex' 'agents' 'analyst.toml')) -match '# mine' -and $r.Out -match 'Kept \(edited since the install\): agents/analyst.toml') 'an edited Codex file is kept and reported'
     # Defect: removing one tool removes the shared tree or the other tool.
     $null = Check ((Get-TreeDigest (Join-Path $hd '.agents')) -ceq $agentsBefore) '~/.agents is untouched'
@@ -228,7 +228,7 @@ try {
     $hf = New-Home 'found-codex'
     $env:PATH = "$codexBin$sep$sysPath"
     $r = Invoke-Child $hf $Installer
-    $null = Check ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $hf '.codex' 'hooks.json')) -and (Test-Path -LiteralPath (Join-Path $hf '.agents' 'instructions.md')) -and -not (Test-Path -LiteralPath (Join-Path $hf '.claude')) -and $r.Out -match 'Tools: codex \(found on this machine') 'only Codex found: the shared tree and the Codex adapter, no ~/.claude'
+    $null = Check ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $hf '.codex' 'AGENTS.md')) -and (Test-Path -LiteralPath (Join-Path $hf '.codex' 'rules' 'default.rules')) -and (Test-Path -LiteralPath (Join-Path $hf '.agents' 'instructions.md')) -and -not (Test-Path -LiteralPath (Join-Path $hf '.claude')) -and $r.Out -match 'Tools: codex \(found on this machine') 'only Codex found: the shared tree and the Codex adapter, no ~/.claude'
     $env:PATH = "$claudeBin$sep$sysPath"
 } finally {
     foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }

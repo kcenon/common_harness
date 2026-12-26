@@ -38,8 +38,7 @@ $env:FORCE_MODE = '1'; irm https://raw.githubusercontent.com/kcenon/common_harne
 ```
 
 인식되는 오버라이드: `INSTALL_TOOLS`, `INSTALL_TYPE`, `PROJECT_DIR`, `INSTALL_NPM`, `OVERWRITE`,
-`AGENT_LANGUAGE`, `CONTENT_LANGUAGE`, `INSTALL_GUARD_ASK_MODE`(`ask`, `resolve`, `auto`;
-[HOOKS.md](../../HOOKS.md#guard-ask-mode) 참고). PowerShell은 Bash의 `--yes`와 같은
+`AGENT_LANGUAGE`, `CONTENT_LANGUAGE`. PowerShell은 Bash의 `--yes`와 같은
 기본값 강제 무인 경로로 `FORCE_MODE=1`도 인식합니다. `curl | bash`로
 대화형 실행 시, bootstrap은 스크립트 본문 대신 `/dev/tty`에서 응답을 읽습니다.
 

@@ -5,15 +5,11 @@
 # or one Codex has added an allowed command to, is kept, and this file goes
 # beside it as default.rules.claude-config, which Codex does not load.
 #
-# These rules add to the guards of core/guards/; they do not replace them.
-# Each rule forbids only commands the guards block too, so a rule never stops
-# a command the guards allow. A rule is a prefix of the command's words, so
-# only a block that holds for every command with that prefix is written here;
-# the rest (protected-branch pushes, force pushes, pipes into a shell, the
-# commands the guards ask about) stays with the guards. docs/guides/CODEX.md
-# lists what is left out and why. tests/scripts/test-codex-rules.sh checks
-# every example below against the guards and, where codex is installed, with
-# `codex execpolicy check`.
+# Command rules enforced natively by Codex execpolicy alongside the sandbox and approval_policy.
+# A rule is a prefix of the command's words, so only blocks that hold for every
+# command with that prefix are written here. docs/guides/CODEX.md lists what is
+# left out and why; tests/scripts/test_codex_config.py checks every rule and
+# example below.
 
 prefix_rule(
     pattern = ["rm", ["-r", "-R", "-rf", "-fr", "-Rf", "-fR", "--recursive"], "/"],

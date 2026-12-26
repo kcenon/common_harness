@@ -20,7 +20,7 @@
 #   -ResetSettings   remove ~/.claude/settings.json as well (after its backup),
 #                    so your own keys (model, theme, ...) are not carried over
 # The environment variables of install.ps1 (INSTALL_TOOLS, AGENT_LANGUAGE,
-# CONTENT_LANGUAGE, INSTALL_GUARD_ASK_MODE, ...) reach it as well.
+# CONTENT_LANGUAGE, ...) reach it as well.
 #
 # What is removed, the path set and the exit status are as in
 # clean-install.sh; see its header. A target counts as installed only when its
@@ -55,9 +55,6 @@ function Stop-Run {
 # Every check that can refuse the run comes before the first change.
 if ($PSBoundParameters.ContainsKey('BackupDir') -and -not $BackupDir) { Stop-Run '-BackupDir needs a directory' 2 }
 if ($env:UNINSTALL_TOOL) { Stop-Run 'UNINSTALL_TOOL is set, which makes install.ps1 uninstall; unset it' 2 }
-if ($env:INSTALL_GUARD_ASK_MODE -and $env:INSTALL_GUARD_ASK_MODE -cnotin @('ask', 'resolve', 'auto')) {
-    Stop-Run "the guard ask mode must be ask, resolve or auto, not '$env:INSTALL_GUARD_ASK_MODE'" 2
-}
 
 Import-Module (Join-Path $ScriptDir 'lib' 'InstallPrompts.psm1') -Force -DisableNameChecking
 # The tools install.ps1 will install, by its own rule (#1083).
@@ -95,7 +92,7 @@ function Invoke-PathProbe {
         HOME = $probeHome; USERPROFILE = $probeHome; CODEX_HOME = (Join-Path $probeHome '.codex'); GEMINI_HOME = (Join-Path $probeHome '.gemini')
         PATH = "$probeBin$([System.IO.Path]::PathSeparator)$env:PATH"
         AGENT_LANGUAGE = 'english'; CONTENT_LANGUAGE = 'english'; CREATE_LOCAL = 'n'
-        INSTALL_TOOLS = $null; INSTALL_CODEX = $null; UNINSTALL_TOOL = $null; INSTALL_GUARD_ASK_MODE = $null
+        INSTALL_TOOLS = $null; INSTALL_CODEX = $null; UNINSTALL_TOOL = $null
         PROJECT_DIR = $null; MANIFEST_PATH = $null; BOOTSTRAP_FORCE = $null
     }
     $saved = @{}
@@ -378,10 +375,6 @@ try {
         Write-Host "  To put one back: Copy-Item `"$(Join-Path $backup 'claude' '<path>')`" `"$(Join-Path $roots['claude'] '<path>')`""
     } else {
         Write-Host 'Clean install done. There was nothing to back up.'
-    }
-    if (Test-InstallTool $installTools 'codex') {
-        Write-Host 'Codex CLI: config.toml and hooks.json were written new, so trust the hook again: start codex,'
-        Write-Host '  open /hooks and trust the PreToolUse hook.'
     }
     exit $rc
 } finally {

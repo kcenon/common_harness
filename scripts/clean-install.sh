@@ -19,10 +19,9 @@
 #                     Default: ~/.agents/backups/clean-install-<timestamp>
 #   --reset-settings  remove ~/.claude/settings.json as well (after its backup),
 #                     so your own keys (model, theme, ...) are not carried over
-#   installer options passed to install.sh: --type N, --guard-ask-mode MODE,
-#                     --codex, --codex-only. Its environment variables
-#                     (INSTALL_TYPE, AGENT_LANGUAGE, CONTENT_LANGUAGE, ...)
-#                     reach it as well.
+#   installer options passed to install.sh: --type N, --codex, --codex-only.
+#                     Its environment variables (INSTALL_TYPE, AGENT_LANGUAGE,
+#                     CONTENT_LANGUAGE, ...) reach it as well.
 #
 # What is removed, for each target that is cleaned (every target whose install
 # manifest exists, plus the ones the install selects; the shared tree always):
@@ -82,7 +81,6 @@ BACKUP_ARG=""
 BACKUP_ARG_SET=0
 ARG_TOOLS=""
 ARG_TYPE=""
-ARG_GUARD=""
 LEGACY_CODEX=""
 FORWARD=()
 
@@ -120,12 +118,6 @@ while [ $# -gt 0 ]; do
             FORWARD+=(--type "$2")
             shift
             ;;
-        --guard-ask-mode)
-            [ $# -ge 2 ] || usage_error "--guard-ask-mode needs ask, resolve or auto"
-            ARG_GUARD="$2"
-            FORWARD+=(--guard-ask-mode "$2")
-            shift
-            ;;
         --codex)
             LEGACY_CODEX=y
             FORWARD+=("$1")
@@ -155,10 +147,6 @@ case "$INSTALL_TYPE_VALUE" in
     '' | 1 | 2 | 3 | 4 | 5) ;;
     *) usage_error "the install type must be 1 to 5, not '$INSTALL_TYPE_VALUE'" ;;
 esac
-case "${ARG_GUARD:-${INSTALL_GUARD_ASK_MODE:-}}" in
-    '' | ask | resolve | auto) ;;
-    *) usage_error "the guard ask mode must be ask, resolve or auto, not '${ARG_GUARD:-${INSTALL_GUARD_ASK_MODE:-}}'" ;;
-esac
 
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib/install-prompts.sh"
@@ -169,35 +157,11 @@ manifest_available || die "python3 is needed to read the install manifests; noth
 # The tools install.sh will install, by its own rule (#1083).
 resolve_install_tools "${ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${LEGACY_CODEX:-${INSTALL_CODEX:-}}" "$INSTALL_TYPE_VALUE" 2> /dev/null \
     || usage_error "$(resolve_install_tools "${ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${LEGACY_CODEX:-${INSTALL_CODEX:-}}" "$INSTALL_TYPE_VALUE" 2>&1 > /dev/null)"
-HAVE_JQ=0
-command -v jq > /dev/null 2>&1 && HAVE_JQ=1
-if install_tools_has "$INSTALL_TOOLS" codex && [ "$HAVE_JQ" = 0 ]; then
-    if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-        INSTALL_TOOLS="$(printf '%s\n' "$INSTALL_TOOLS" | tr ',' '\n' | grep -vx codex | paste -sd, -)"
-        INSTALL_TOOLS="$(normalize_install_tools "$INSTALL_TOOLS" 2> /dev/null)" || INSTALL_TOOLS=claude
-    else
-        die "Codex CLI: jq is required by its hook entry and was not found; install jq and run again. Nothing was changed."
-    fi
-fi
-if install_tools_has "$INSTALL_TOOLS" gemini && [ "$HAVE_JQ" = 0 ]; then
-    if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-        INSTALL_TOOLS="$(printf '%s\n' "$INSTALL_TOOLS" | tr ',' '\n' | grep -vx gemini | paste -sd, -)"
-        INSTALL_TOOLS="$(normalize_install_tools "$INSTALL_TOOLS" 2> /dev/null)" || INSTALL_TOOLS=claude
-    else
-        die "Gemini CLI: jq is required by its hook entry and was not found; install jq and run again. Nothing was changed."
-    fi
-fi
 
 CLAUDE_ROOT="$HOME/.claude"
 CODEX_ROOT="${CODEX_HOME:-$HOME/.codex}"
 GEMINI_ROOT="${GEMINI_HOME:-$HOME/.gemini}"
 AGENTS_ROOT="$HOME/.agents"
-if [ "$HAVE_JQ" = 0 ] && [ -f "$CODEX_ROOT/.install-manifest.json" ]; then
-    die "Codex CLI is installed in $CODEX_ROOT, and jq, which the installer needs for it, was not found; install jq and run again. Nothing was changed."
-fi
-if [ "$HAVE_JQ" = 0 ] && [ -f "$GEMINI_ROOT/.install-manifest.json" ]; then
-    die "Gemini CLI is installed in $GEMINI_ROOT, and jq, which the installer needs for it, was not found; install jq and run again. Nothing was changed."
-fi
 
 target_root() {
     case "$1" in
@@ -222,14 +186,13 @@ trap 'rm -rf "$WORK"' EXIT
 
 # probe_path_set: runs install.sh into a scratch HOME; see the header.
 probe_path_set() {
-    local probe="$WORK/probe" tools=claude
-    [ "$HAVE_JQ" = 0 ] || tools="claude,codex,gemini"
+    local probe="$WORK/probe" tools="claude,codex,gemini"
     mkdir -p "$probe/home" "$probe/bin"
     printf '#!/bin/sh\necho "claude (clean-install path probe)"\n' > "$probe/bin/claude"
     chmod +x "$probe/bin/claude"
     echo "Finding the paths the installer writes (a test install into a scratch HOME)..."
     if ! env -u CLAUDE_MEMORY_REPO_URL -u INSTALL_TOOLS -u INSTALL_CODEX -u INSTALL_TYPE \
-        -u UNINSTALL_TOOL -u INSTALL_GUARD_ASK_MODE -u PROJECT_DIR -u BOOTSTRAP_FORCE -u MANIFEST_PATH \
+        -u UNINSTALL_TOOL -u PROJECT_DIR -u BOOTSTRAP_FORCE -u MANIFEST_PATH \
         HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" GEMINI_HOME="$probe/home/.gemini" \
         PATH="$probe/bin:$PATH" LAUNCHD_TARGET_DIR="$probe/launchd" SYSTEMD_USER_DIR="$probe/systemd" \
         AGENT_LANGUAGE=english CONTENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
@@ -520,9 +483,5 @@ if [ "$N_BACKUP" != 0 ]; then
     echo "  To put one back: cp -p \"$BACKUP/claude/<path>\" \"$CLAUDE_ROOT/<path>\""
 else
     echo "Clean install done. There was nothing to back up."
-fi
-if install_tools_has "$INSTALL_TOOLS" codex; then
-    echo "Codex CLI: config.toml and hooks.json were written new, so trust the hook again: start codex,"
-    echo "  open /hooks and trust the PreToolUse hook."
 fi
 exit "$rc"

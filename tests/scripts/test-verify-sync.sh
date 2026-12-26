@@ -60,12 +60,6 @@ done
 for f in "$REPO_ROOT"/adapters/claude/hooks/lib/*; do
     if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/lib/"; fi
 done
-for f in "$REPO_ROOT"/core/guards/*; do
-    if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/guards/"; fi
-done
-for f in "$REPO_ROOT"/core/guards/lib/*; do
-    if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/lib/"; fi
-done
 for lib in validate-commit-message.sh validate-language.sh; do
     cp "$REPO_ROOT/hooks/lib/$lib" "$CLAUDE/hooks/lib/"
 done
@@ -155,9 +149,9 @@ echo "rendered shared instructions: PASS"
 
 cp "$CLAUDE/settings.json" "$TMP/settings.json.dropped"
 
-# 4b. Where only TMPDIR is writable, the expected profile is still built, and
-# where no temp file can be created the check says so instead of reporting a
-# difference in hooks (#1056). The shim stands in for such a sandbox.
+# 4b. Where only TMPDIR is writable, the expected templates are still built,
+# and where no temp file can be created the check says so instead of reporting a
+# difference in shared instructions (#1056). The shim stands in for such a sandbox.
 SHIM_DIR="$TMP/shim-bin"
 mkdir -p "$SHIM_DIR"
 cp "$REPO_ROOT/tests/scripts/lib/mktemp-sandbox-shim.sh" "$SHIM_DIR/mktemp"
@@ -174,23 +168,23 @@ run_verify_shim() {
 run_verify_shim 0
 [ -s "$TMP/shim.log" ] || fail "verify.sh did not call the mktemp shim"
 [ -z "$(findings)" ] || fail "with writes under TMPDIR only, a complete install reported differences"
+expect "SYNC: ~/.agents/instructions.md"
 expect "SYNC: settings.json (hooks + permissions)"
 run_verify_shim 1
-expect "FAIL: settings.json (hooks + permissions) -- could not build the expected profile"
-grep -qF "DIFF: settings.json (hooks + permissions)" "$OUT" \
-    && fail "a temp file failure was reported as a settings.json difference"
+expect "FAIL: ~/.agents/instructions.md -- could not render the template"
+grep -qF "DIFF: ~/.agents/instructions.md" "$OUT" \
+    && fail "a temp file failure was reported as a shared instructions difference"
 [ -z "$(findings)" ] || fail "a temp file failure was reported as a difference"
 echo "temp files under TMPDIR, and a missing one reported as such: PASS"
 
-# 4c. A deployed settings.json that lost the `_note` keys of the profile still
-# registers the profile's hooks, so it is in sync; a changed timeout is not
-# (#1063).
-grep -q '"_note"' "$CLAUDE/settings.json" || fail "the staged settings.json has no _note to drop"
-jq 'walk(if type == "object" then del(._note) else . end)' \
+# 4c. A deployed settings.json with extra `_note` keys on hook groups
+# still registers the profile's hooks, so it is in sync; a changed timeout is
+# not (#1063).
+jq '.hooks.SessionEnd[0]._note = "synthetic doc note"' \
     "$TMP/settings.json.dropped" > "$CLAUDE/settings.json"
-grep -q '"_note"' "$CLAUDE/settings.json" && fail "the _note keys were not dropped"
+grep -q '"_note"' "$CLAUDE/settings.json" || fail "the _note key was not added"
 run_verify "$PROJ"
-[ -z "$(findings)" ] || fail "a settings.json without _note keys reported differences"
+[ -z "$(findings)" ] || fail "a settings.json with _note keys reported differences"
 expect "SYNC: settings.json (hooks + permissions)"
 jq '(.hooks | .. | objects | select(has("timeout")) | .timeout) |= . + 1' \
     "$TMP/settings.json.dropped" > "$CLAUDE/settings.json"
@@ -222,13 +216,12 @@ echo "env values the profile owns: PASS"
 
 # 5. Each kind of drift is reported; a CRLF and BOM rewrite is not.
 if [ "$win" -eq 1 ]; then
-    hook_victim="bash-guard-dispatcher.ps1"
+    hook_victim="prune-permission-rules.ps1"
 else
     hook_victim="$(cd "$REPO_ROOT/adapters/claude/hooks" && find . -maxdepth 1 -name '*.sh' -type f | LC_ALL=C sort | head -1)"
     hook_victim="${hook_victim#./}"
 fi
-lib_victim="$(cd "$REPO_ROOT/core/guards/lib" && find . -maxdepth 1 -name '*.sh' -type f | LC_ALL=C sort | head -1)"
-lib_victim="${lib_victim#./}"
+lib_victim="validate-commit-message.sh"
 skill_victim="$(cd "$CLAUDE/skills" && find . -type f ! -name '*.md' | LC_ALL=C sort | head -1)"
 skill_victim="${skill_victim#./}"
 ref_victim="$(cd "$REPO_ROOT/core/rules/reference" && find . -type f | LC_ALL=C sort | head -1)"

@@ -1,10 +1,9 @@
 #!/bin/bash
 # test-install-codex.sh
 # The Codex CLI target of scripts/install.sh and scripts/verify.sh (#1078),
-# in a temporary HOME: what it installs and registers, what it leaves alone
-# (~/.claude, config.toml, a hooks.json it did not write), what verify
-# reports, and that a Claude-only install is the same with the target present
-# in the repository.
+# in a temporary HOME: what it installs, what it leaves alone (~/.claude,
+# config.toml), legacy hook migration cleanup, what verify reports, and that a
+# Claude-only install is the same with the target present in the repository.
 #
 # Each case names the defect it catches.
 #
@@ -14,7 +13,6 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-ASK_NOTE="the user has to run it in their own terminal"
 
 PASS=0
 FAIL=0
@@ -89,42 +87,19 @@ cp "$H/.codex/config.toml" "$WORK/config.before"
 # Defect: the Codex target fails to install, or touches ~/.claude.
 if run_install "$H" --codex-only; then pass "codex-only install exits 0"; else fail "codex-only install exits 0"; sed 's/^/    /' "$OUT"; fi
 check "codex-only install creates nothing under ~/.claude" "[ ! -e '$H/.claude' ]"
-check "entry, guards and libraries are installed" \
-    "[ -x '$H/.codex/hooks/pre-tool-use.sh' ] && [ -f '$H/.codex/hooks/guards/dangerous-command-guard.sh' ] && [ -f '$H/.codex/hooks/lib/tokenize-shell.sh' ]"
+check "agents, AGENTS.md and rules are installed without hooks" \
+    "[ -f '$H/.codex/agents/code-reviewer.toml' ] && [ -f '$H/.codex/AGENTS.md' ] && [ -f '$H/.codex/rules/default.rules' ] && [ ! -e '$H/.codex/hooks' ] && [ ! -e '$H/.codex/hooks.json' ]"
 # Defect: the installer writes the user's config.toml.
 check "config.toml is left byte for byte" "cmp -s '$WORK/config.before' '$H/.codex/config.toml'"
-# Defect: the install notes leave out the trust step, so the guards sit
-# untrusted and codex exec skips them without a message.
-check "install output names the /hooks trust step" "grep -q 'open /hooks' '$OUT'"
 
-# Defect: the registered command does not start the installed entry (a path
-# with a space split in two), so Codex runs a command that fails, not a guard.
-cmd="$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$H/.codex/hooks.json")"
-RC=0
-jq -nc --arg d "$REPO_ROOT" '{tool_name: "Bash", tool_input: {command: "git clean -fd"}, cwd: $d}' \
-    | sh -c "$cmd" > /dev/null 2> "$WORK/err" || RC=$?
-check "the registered command runs the entry, which blocks an ask with the note" \
-    "[ '$RC' = 2 ] && grep -q '$ASK_NOTE' '$WORK/err'"
-check "the registration is a PreToolUse group with the Bash matcher" \
-    "[ \"\$(jq -r '.hooks.PreToolUse[0].matcher' '$H/.codex/hooks.json')\" = Bash ]"
-
-# Defect: verify fails a fresh install for want of trust (CI cannot trust), or
-# says nothing about it.
 run_verify "$H" --codex-only
 check "verify --codex-only passes a fresh install" "[ '$VRC' = 0 ]"
-check "verify reports that no trust record exists" "grep -q 'TRUST: no Codex trust record' '$OUT'"
 
-# Defect: verify claims there is no trust record when config.toml holds one.
-printf '[hooks.state."%s/.codex/hooks.json:pre_tool_use:0:0"]\ntrusted_hash = "x"\n' "$H" >> "$H/.codex/config.toml"
+# Defect: verify passes when an installed agent role differs from the repository.
+printf '# local edit\n' >> "$H/.codex/agents/code-reviewer.toml"
 run_verify "$H" --codex-only
-check "verify does not claim 'no record' when a trust record exists" \
-    "[ '$VRC' = 0 ] && grep -q 'TRUST: not checked' '$OUT' && ! grep -q 'no Codex trust record' '$OUT'"
-cp "$WORK/config.before" "$H/.codex/config.toml"
-
-# Defect: verify passes when an installed guard differs from the repository.
-printf '# local edit\n' >> "$H/.codex/hooks/guards/merge-gate-guard.sh"
-run_verify "$H" --codex-only
-check "verify fails on a changed guard and names it" "[ '$VRC' = 1 ] && grep -q 'DIFF: codex hooks/guards/merge-gate-guard.sh' '$OUT'"
+check "verify fails on a changed agent role and names it" "[ '$VRC' = 1 ] && grep -q 'DIFF: codex agents/code-reviewer.toml' '$OUT'"
+cp "$REPO_ROOT/adapters/codex/agents/code-reviewer.toml" "$H/.codex/agents/code-reviewer.toml"
 
 echo ""
 echo "=== AGENTS.md (shared instructions, #1079) ==="
@@ -157,7 +132,7 @@ check "verify fails while the shared text is only beside AGENTS.md" \
 # text again, so the aside file left beside it misleads the check.
 cp "$WORK/agents-english.md" "$H/.codex/AGENTS.md"
 run_verify "$H" --codex-only
-# (The guard edited above is still different, so only this line is checked.)
+# (No edited files before the aside check.)
 check "an AGENTS.md brought back to the shared text is in sync again" "grep -q 'SYNC: codex AGENTS.md' '$OUT'"
 # Defect: an AGENTS.md the user wrote before any install is overwritten.
 H4="$(new_home own-agents)"
@@ -167,56 +142,67 @@ run_install "$H4" --codex-only
 check "an AGENTS.md the installer did not write is kept" "[ \"\$(cat '$H4/.codex/AGENTS.md')\" = '# My Codex rules' ]"
 
 echo ""
-echo "=== hooks.json ownership ==="
+echo "=== legacy hook migration ==="
 
-# Defect: a reinstall treats the installer's own unedited hooks.json as the
-# user's and stops updating it.
+# Case A: tracked legacy hooks and unedited hooks.json from an earlier install
+# are pruned automatically on reinstall.
 H2="$(new_home upgrade)"
 run_install "$H2" --codex-only
+mkdir -p "$H2/.codex/hooks/guards" "$H2/.codex/hooks/lib"
+printf '#!/bin/sh\nexit 0\n' > "$H2/.codex/hooks/pre-tool-use.sh"
+printf 'exit 0\n' > "$H2/.codex/hooks/pre-tool-use.ps1"
+printf '#!/bin/sh\nexit 0\n' > "$H2/.codex/hooks/guards/dangerous-command-guard.sh"
+printf 'exit 0\n' > "$H2/.codex/hooks/guards/dangerous-command-guard.ps1"
+printf '#!/bin/sh\n' > "$H2/.codex/hooks/lib/tokenize-shell.sh"
 printf '{"hooks":{}}\n' > "$H2/.codex/hooks.json"
-# Record the stand-in as the installer's last version, as an older release would.
-python3 - "$H2/.codex/.install-manifest.json" "$(shasum -a 256 "$H2/.codex/hooks.json" 2> /dev/null | cut -d' ' -f1 || sha256sum "$H2/.codex/hooks.json" | cut -d' ' -f1)" << 'PY'
-import json, sys
-p, sha = sys.argv[1], sys.argv[2]
-m = json.load(open(p))
-m["files"]["hooks.json"] = sha
-json.dump(m, open(p, "w"), indent=2, sort_keys=True)
+python3 - "$H2/.codex" << 'PY'
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+manifest_path = root / ".install-manifest.json"
+m = json.load(manifest_path.open())
+for rel in (
+    "hooks/pre-tool-use.sh",
+    "hooks/pre-tool-use.ps1",
+    "hooks/guards/dangerous-command-guard.sh",
+    "hooks/guards/dangerous-command-guard.ps1",
+    "hooks/lib/tokenize-shell.sh",
+    "hooks.json",
+):
+    m["files"][rel] = hashlib.sha256((root / rel).read_bytes()).hexdigest()
+json.dump(m, manifest_path.open("w"), indent=2, sort_keys=True)
 PY
 run_install "$H2" --codex-only
-check "an unedited hooks.json of an earlier install is updated" \
-    "grep -q 'hooks.json updated' '$OUT' && jq -e '.hooks.PreToolUse' '$H2/.codex/hooks.json' > /dev/null"
-check "the update says to trust the hook again" "grep -q 'trust it again' '$OUT'"
+check "legacy tracked hooks and unedited hooks.json are pruned on reinstall" \
+    "[ ! -e '$H2/.codex/hooks/pre-tool-use.sh' ] && [ ! -e '$H2/.codex/hooks/pre-tool-use.ps1' ] && [ ! -e '$H2/.codex/hooks/guards/dangerous-command-guard.sh' ] && [ ! -e '$H2/.codex/hooks/guards/dangerous-command-guard.ps1' ] && [ ! -e '$H2/.codex/hooks/lib/tokenize-shell.sh' ] && [ ! -e '$H2/.codex/hooks.json' ]"
+run_verify "$H2" --codex-only
+check "verify --codex-only passes after legacy hook cleanup" "[ '$VRC' = 0 ]"
 
-# Defect: the installer overwrites a hooks.json the user wrote.
+# Case B: a user-edited hooks.json referencing removed pre-tool-use is kept and warned on.
 H3="$(new_home own)"
 mkdir -p "$H3/.codex"
-printf '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"my-hook"}]}]}}\n' > "$H3/.codex/hooks.json"
+printf '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"~/.codex/hooks/pre-tool-use.sh"}]}]}}\n' > "$H3/.codex/hooks.json"
 cp "$H3/.codex/hooks.json" "$WORK/user-hooks.json"
 run_install "$H3" --codex-only
-check "a hooks.json the installer did not write is kept" "cmp -s '$WORK/user-hooks.json' '$H3/.codex/hooks.json'"
-check "the registration is written beside it, with merge steps" \
-    "[ -f '$H3/.codex/hooks.json.claude-config' ] && grep -q 'To merge it' '$OUT'"
-# Defect: verify passes while Codex reads no registration of the guards.
+check "a user-edited hooks.json is kept and install warns on pre-tool-use" \
+    "cmp -s '$WORK/user-hooks.json' '$H3/.codex/hooks.json' && grep -q 'still references removed pre-tool-use hook' '$OUT' && [ ! -e '$H3/.codex/hooks.json.claude-config' ]"
 run_verify "$H3" --codex-only
-check "verify fails while the registration is only beside hooks.json" \
-    "[ '$VRC' = 1 ] && grep -q 'not registered in hooks.json' '$OUT'"
+check "verify warns on a hooks.json referencing removed pre-tool-use hook" \
+    "grep -q 'still references removed pre-tool-use hook' '$OUT'"
 
 echo ""
 echo "=== existing files: none, this installer's, the user's, the user's edit ==="
-# The four files of ~/.codex that a user or Codex may also write. Each is
+# The three files of ~/.codex that a user or Codex may also write. Each is
 # placed by the same rule (#1078): written when missing, replaced only when it
 # is the unedited file of an earlier install, else kept with the new text
-# beside it as <name>.claude-config.
-OWNED="config.toml rules/default.rules AGENTS.md hooks.json"
-# shellcheck disable=SC1091
-. "$REPO_ROOT/scripts/lib/codex-target.sh"
+# beside it as <name>.claude-config. Codex edits two of them itself: it writes
+# trust records to config.toml and allowed commands to rules/default.rules.
+OWNED="config.toml rules/default.rules AGENTS.md"
 # expected <home> <name> <file>: writes what the installer writes for <name>.
 expected() {
     case "$2" in
         config.toml) cp "$REPO_ROOT/adapters/codex/config/config.posix.toml" "$3" ;;
         rules/default.rules) cp "$REPO_ROOT/adapters/codex/rules/default.rules" "$3" ;;
         AGENTS.md) cp "$WORK/agents-english.md" "$3" ;;
-        hooks.json) codex_target_hooks_json "$1/.codex/hooks/pre-tool-use.sh" > "$3" ;;
     esac
 }
 HN="$(new_home owned-none)"
@@ -259,7 +245,6 @@ check "the user's: verify reports config.toml without counting it, and fails on 
 printf '[hooks.state."x:pre_tool_use:0:0"]\ntrusted_hash = "x"\n' >> "$HN/.codex/config.toml"
 printf 'prefix_rule(pattern = ["ls"], decision = "allow")\n' >> "$HN/.codex/rules/default.rules"
 printf 'local edit\n' >> "$HN/.codex/AGENTS.md"
-printf '\n' >> "$HN/.codex/hooks.json"
 for f in $OWNED; do cp "$HN/.codex/$f" "$WORK/edited-$(basename "$f")"; done
 run_install "$HN" --codex-only || fail "reinstall over edited files exits 0"
 for f in $OWNED; do
@@ -270,7 +255,7 @@ for f in $OWNED; do
 done
 # Defect: verify fails once Codex has recorded trust in config.toml or added an
 # allowed command to default.rules, although the shipped rules are all there.
-# (AGENTS.md and hooks.json were edited too, so only these lines are checked.)
+# (AGENTS.md was edited too, so only these lines are checked.)
 run_verify "$HN" --codex-only
 check "the user's edit: verify takes a config.toml with a trust record as not counted" \
     "grep -q 'INFO: codex config.toml (template)' '$OUT' && ! grep -q 'DIFF: codex config.toml' '$OUT'"
@@ -296,11 +281,11 @@ check "a Claude-only install creates no ~/.codex" "[ ! -e '$HA/.codex' ]"
 run_verify "$HA"
 check "verify without --codex has no Codex section" "! grep -qE 'Codex CLI target|codex hooks' '$OUT'"
 run_install "$HB" --type 1 --yes --codex || { fail "Claude + Codex install exits 0"; sed 's/^/    /' "$OUT"; }
-check "--codex adds the Codex target" "[ -f '$HB/.codex/hooks.json' ]"
+check "--codex adds the Codex target" "[ -f '$HB/.codex/AGENTS.md' ] && [ -f '$HB/.codex/agents/code-reviewer.toml' ]"
 check "--codex leaves the ~/.claude tree byte for byte as a Claude-only install" \
     "[ \"\$(tree_digest '$HA/.claude')\" = \"\$(tree_digest '$HB/.claude')\" ]"
 run_verify "$HB" --codex
-check "verify --codex counts the Codex checks into the sync summary" "grep -q 'SYNC: codex hooks.json' '$OUT'"
+check "verify --codex counts the Codex checks into the sync summary" "grep -q 'SYNC: codex rules/default.rules' '$OUT'"
 # Defect (#1080): with the Codex target, Codex finds none of the shared skills
 # where it reads them (X1), gets one that directs Claude Code features, or
 # gets a skill Claude Code runs only on request without the policy that keeps

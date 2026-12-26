@@ -10,12 +10,10 @@ on:
       - 'adapters/claude/hooks/**'
       - 'adapters/codex/**'
       - 'adapters/gemini/**'
-      - 'core/guards/**'
       - 'core/rules/**'
       - 'core/skills/**'
       - 'hooks/**'
       - 'tests/hooks/**'
-      - 'tests/hooks/fixtures/**'
       - 'plugin/**'
       - 'plugin-lite/**'
       - 'tests/plugin/**'
@@ -26,7 +24,6 @@ on:
       - 'scripts/install-manifest.sh'
       - 'scripts/install-manifest.ps1'
       - 'scripts/check-installer-pins.sh'
-      - 'tools/compare-codex-port.sh'
       - 'bootstrap.sh'
       - 'bootstrap.ps1'
       - '.github/workflows/*.yml'
@@ -91,16 +88,6 @@ jobs:
         # #851: canonical path and allow-list behavior must agree on both
         # Linux (/tmp) and macOS (/tmp -> /private/tmp).
         run: bash tests/safe-rm-rf.sh
-
-      - name: Run hook JSON-escape smoke test (base)
-        # #567: dangerous-command-guard.sh must jq-escape its response reasons
-        # so adversarial strings cannot flip the decision field, and the plain
-        # allow path must stay silent on stdout (#715). Wired by #850.
-        run: bash tests/hook-json-escape.sh
-
-      - name: Run hook JSON-escape regression tests (group 2)
-        # #579: same escaping contract across the group-2 hooks.
-        run: bash tests/hook-json-escape-group2.sh
 
       - name: Run sonar-fix fixture integrity test
         # #639: every whitelisted SonarQube rule keeps a before/after fixture
@@ -283,23 +270,6 @@ jobs:
         # match as declared. Needs Python 3.11+ (tomllib) or tomli.
         run: python3 tests/scripts/test_codex_config.py
 
-      - name: Run Codex command rules test
-        # #1078: every command rules/default.rules forbids is blocked by the
-        # core guards through the Codex entry. The codex execpolicy cases print
-        # "codex not found: not run" here, where Codex is not installed.
-        run: bash tests/scripts/test-codex-rules.sh
-
-      - name: Run Codex command rules test (PowerShell)
-        # Same contract for the PowerShell entry. The Windows job below runs it
-        # natively.
-        run: pwsh -NoProfile -File tests/scripts/test-codex-rules.ps1
-
-      - name: Run Codex port comparison tool test
-        # #1078: tools/compare-codex-port.sh against a fake port with a
-        # difference in each direction; without a port it says the comparison
-        # was not run.
-        run: bash tests/scripts/test-compare-codex-port.sh
-
       - name: Run tool selection installer test
         # #1083: --tools, the default from the tools found, the shared tree
         # once under its own manifest, verify per tool and --uninstall of one
@@ -321,16 +291,6 @@ jobs:
         # Same contract for clean-install.ps1. The Windows job below runs it
         # natively.
         run: pwsh -NoProfile -File tests/scripts/test-clean-install.ps1
-
-      - name: Run guard ask mode installer test
-        # #1094: install.sh --guard-ask-mode, bootstrap.sh and verify.sh in a
-        # scratch HOME; nothing changes unless the mode is asked for.
-        run: bash tests/scripts/test-install-guard-ask-mode.sh
-
-      - name: Run guard ask mode installer test (PowerShell)
-        # Same contract for install.ps1 (INSTALL_GUARD_ASK_MODE) and verify.ps1.
-        # The Windows job below runs it natively.
-        run: pwsh -NoProfile -File tests/scripts/test-install-guard-ask-mode.ps1
 
       - name: Run backup hook-script test
         # #1089: backup.sh and backup.ps1 copy no installed hook script into
@@ -396,11 +356,6 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-gemini.ps1
 
-      - name: Run Codex command rules test on native Windows
-        # #1078: the Windows guards block every command the rules forbid.
-        shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-codex-rules.ps1
-
       - name: Run tool selection installer test on native Windows
         # #1083: verify.ps1 compares the Windows settings profile only here, so
         # this is the job that proves a -Tools claude install is in sync.
@@ -412,12 +367,6 @@ jobs:
         # this is the job where the clean install must end with verify at 0.
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-clean-install.ps1
-
-      - name: Run guard ask mode installer test on native Windows
-        # #1094: verify.ps1 compares the Windows settings profile only here, so
-        # this is the job that proves an auto install is in sync.
-        shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-guard-ask-mode.ps1
 
       - name: Run CLAUDE.local.md installer test on native Windows
         # #1064: a reinstall does not put a removed CLAUDE.local.md back.
@@ -468,7 +417,7 @@ jobs:
             fi
           done < <(git ls-files '*.sh')
           # Strict loop: hook + benchmark scripts held to the stricter warning bar.
-          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh adapters/gemini/hooks/*.sh core/guards/*.sh; do
+          for script in adapters/claude/hooks/*.sh; do
             echo "Checking (warning) $script..."
             if ! shellcheck -S warning -e SC2086 "$script"; then
               failed=1

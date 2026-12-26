@@ -15,7 +15,6 @@
 #   scripts/install.sh --uninstall codex      # remove one tool's adapter
 #   scripts/install.sh --codex                # alias of --tools claude,codex
 #   scripts/install.sh --codex-only           # alias of --tools codex
-#   scripts/install.sh --guard-ask-mode resolve  # ask, resolve or auto (HOOKS.md)
 #
 # Non-interactive environment overrides (combined with or without --yes):
 #   INSTALL_TOOLS       claude,codex  tools to install; unset: the tools found
@@ -27,7 +26,6 @@
 #   PROJECT_DIR         absolute path to project directory
 #   INSTALL_NPM         y | n  (install ccstatusline / claude-limitline)
 #   INSTALL_CODEX       y | only | n  (legacy; INSTALL_TOOLS wins over it)
-#   INSTALL_GUARD_ASK_MODE  ask | resolve | auto  (unset: keep the installed one)
 #
 # Every tool gets the shared tree in ~/.agents first (docs/install.md). When
 # --yes is given, prompts not covered by env vars fall back to the same
@@ -58,17 +56,11 @@ for _arg in "$@"; do
         _arg_prev=""
         continue
     fi
-    if [ "$_arg_prev" = "--guard-ask-mode" ]; then
-        # The guard ask mode is off unless asked for (#1094).
-        INSTALL_GUARD_ASK_MODE="$_arg"
-        _arg_prev=""
-        continue
-    fi
     case "$_arg" in
         --yes|-y)
             FORCE_MODE=1
             ;;
-        --type|--guard-ask-mode|--tools|--uninstall)
+        --type|--tools|--uninstall)
             # value is the next argument; handled via _arg_prev
             ;;
         --tools=*)
@@ -318,7 +310,6 @@ deploy_install_hooks() {
     local hooks_src="$BACKUP_DIR/adapters/claude/hooks"
     local hooks_dst="$HOME/.claude/hooks"
     local hooks_lib_src="$hooks_src/lib"
-    local guards_src="$BACKUP_DIR/core/guards"
     local shared_lib_src="$BACKUP_DIR/hooks/lib"
     local lib
 
@@ -335,15 +326,6 @@ deploy_install_hooks() {
         copy_install_files "$hooks_lib_src" "$hooks_dst/lib" "*.sh" 1 "hooks/lib" || return 1
     fi
 
-    # The core guards (#1077) go to hooks/guards/, where the Claude entries of
-    # the same name source them. The libraries they source (tokenize-shell.sh,
-    # timeout-wrapper.sh) keep their installed place in hooks/lib/, which a
-    # core guard reads when no lib/ sits beside it.
-    if [ -d "$guards_src" ]; then
-        copy_install_files "$guards_src" "$hooks_dst/guards" "*.sh" 1 "hooks/guards" || return 1
-        copy_install_files "$guards_src/lib" "$hooks_dst/lib" "*.sh" 1 "hooks/lib" || return 1
-    fi
-
     # Shared validator libraries used by commit/language guards.
     if [ -d "$shared_lib_src" ]; then
         for lib in validate-commit-message.sh validate-language.sh; do
@@ -354,8 +336,6 @@ deploy_install_hooks() {
     fi
 
     for lib in \
-        tokenize-shell.sh \
-        timeout-wrapper.sh \
         validate-commit-message.sh \
         validate-language.sh; do
         if [ ! -f "$hooks_dst/lib/$lib" ]; then
@@ -377,14 +357,13 @@ write_full_suite_probe() {
     local settings_deployed="${1:-false}"
     local probe_dir="$HOME/.claude"
     local probe_file="$probe_dir/.full-suite-active"
-    local tmp_probe sens_guard=false dang_guard=false
+    local tmp_probe sens_guard=false
 
     [ "$settings_deployed" = "true" ] && sens_guard=true
-    [ -f "$HOME/.claude/hooks/dangerous-command-guard.sh" ] && dang_guard=true
 
     if command -v python3 >/dev/null 2>&1; then
         tmp_probe="$(mktemp "${TMPDIR:-/tmp}/claude-probe.XXXXXX")"
-        if SENS="$sens_guard" DANG="$dang_guard" python3 - "$tmp_probe" <<'PY' 2>/dev/null
+        if SENS="$sens_guard" python3 - "$tmp_probe" <<'PY' 2>/dev/null
 import json, os, sys
 path = sys.argv[1]
 def flag(name):
@@ -393,7 +372,7 @@ doc = {
     "schema": 1,
     "hooks": {
         "sensitive-file-guard": flag("SENS"),
-        "dangerous-command-guard": flag("DANG"),
+        "dangerous-command-guard": False,
     },
 }
 with open(path, "w") as f:
@@ -448,14 +427,6 @@ install_global_settings_and_hooks() {
     }
     carried_keys="$(printf '%s' "$carried_keys" | tr '\n' ' ' | sed -e 's/ *$//')"
 
-    # The guard ask mode (#1094): the one asked for, else the installed one.
-    local guard_mode="${INSTALL_GUARD_ASK_MODE:-}"
-    [ -n "$guard_mode" ] || guard_mode="$(guard_ask_mode_of_settings "$settings_dst")"
-    apply_guard_ask_mode "$settings_tmp" "$guard_mode" || {
-        rm -f "$settings_tmp"
-        error "the guard ask mode could not be written. settings.json was not changed."
-    }
-
     # CLAUDE_CONTENT_LANGUAGE env 주입 및 Agent Language 속성 업데이트
     # Status 1 means there is no jq, which the summary below reports.
     local update_status=0
@@ -485,9 +456,6 @@ install_global_settings_and_hooks() {
     fi
     if [ -n "$retired_keys" ]; then
         info "removed retired setting: $retired_keys"
-    fi
-    if [ "$guard_mode" != "ask" ]; then
-        warning "guard ask mode: $guard_mode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with --guard-ask-mode ask to turn it off."
     fi
     if [ "$settings_updated" = "1" ]; then
         success "settings.json: language=$AGENT_LANGUAGE, CLAUDE_CONTENT_LANGUAGE=$CONTENT_LANGUAGE 업데이트 완료."
@@ -709,25 +677,6 @@ fi
 resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" \
     || error "$(resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" 2>&1 >/dev/null)"
 unset _ARG_TOOLS
-if install_tools_has "$INSTALL_TOOLS" codex && ! command -v jq > /dev/null 2>&1; then
-    # The Codex entry blocks every Bash call without jq. A detected Codex is
-    # skipped, so an unattended install that worked before still does.
-    if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-        warning "Codex CLI was found, but jq is missing, which its hook entry needs: the Codex adapter is skipped. Install jq and run again with --tools claude,codex."
-        INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)codex(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
-    else
-        error "Codex target: jq is required by the hook entry and was not found; install jq and run again. Nothing was written."
-    fi
-fi
-if install_tools_has "$INSTALL_TOOLS" gemini && ! command -v jq > /dev/null 2>&1; then
-    # The Gemini entry blocks every run_shell_command call without jq.
-    if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-        warning "Gemini CLI was found, but jq is missing, which its hook entry needs: the Gemini adapter is skipped. Install jq and run again with --tools claude,gemini."
-        INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)gemini(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
-    else
-        error "Gemini target: jq is required by the hook entry and was not found; install jq and run again. Nothing was written."
-    fi
-fi
 if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
     info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
 else
@@ -743,12 +692,6 @@ if install_tools_has "$INSTALL_TOOLS" gemini; then
     source "$BACKUP_DIR/scripts/lib/gemini-target.sh"
 fi
 
-# Guard ask mode (#1094): --guard-ask-mode or INSTALL_GUARD_ASK_MODE. Unset
-# keeps the mode the installed settings.json holds (ask when there is none).
-case "${INSTALL_GUARD_ASK_MODE:-}" in
-    ''|ask|resolve|auto) ;;
-    *) error "INSTALL_GUARD_ASK_MODE must be ask, resolve or auto, not '${INSTALL_GUARD_ASK_MODE}'" ;;
-esac
 if ! install_tools_has "$INSTALL_TOOLS" claude; then
     # Non-Claude tools only (codex and/or gemini): the shared tree and each
     # selected adapter. Nothing under ~/.claude is written, and the Claude Code
@@ -1320,13 +1263,13 @@ fi
 if install_tools_has "$INSTALL_TOOLS" codex; then
     echo "  📂 Codex CLI:"
     echo "    - ~/.agents/ (shared tree)"
-    echo "    - $(codex_target_home)/ (hooks/, agents/, hooks.json, AGENTS.md)"
+    echo "    - $(codex_target_home)/ (agents/, AGENTS.md, config.toml, rules/)"
 fi
 
 if install_tools_has "$INSTALL_TOOLS" gemini; then
     echo "  📂 Gemini CLI:"
     echo "    - ~/.agents/ (shared tree)"
-    echo "    - $(gemini_target_home)/ (hooks/, agents/, settings.json, GEMINI.md)"
+    echo "    - $(gemini_target_home)/ (agents/, settings.json, GEMINI.md)"
 fi
 
 echo ""

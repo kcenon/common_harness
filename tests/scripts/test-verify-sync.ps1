@@ -82,11 +82,6 @@ try {
         Copy-Item -Destination (Join-Path $claude 'hooks')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks' 'lib') -File |
         Copy-Item -Destination (Join-Path $claude 'hooks' 'lib')
-    New-Item -ItemType Directory -Path (Join-Path $claude 'hooks' 'guards') -Force | Out-Null
-    Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards') -File |
-        Copy-Item -Destination (Join-Path $claude 'hooks' 'guards')
-    Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards' 'lib') -File |
-        Copy-Item -Destination (Join-Path $claude 'hooks' 'lib')
     foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot 'hooks' 'lib' $lib) -Destination (Join-Path $claude 'hooks' 'lib' $lib)
     }
@@ -168,22 +163,17 @@ try {
     # installer writes.
     $settingsPath = Join-Path $claude 'settings.json'
     $settingsDropped = [System.IO.File]::ReadAllText($settingsPath)
-    # 4c. A deployed settings.json that lost the `_note` keys of the profile
+    # 4c. A deployed settings.json with extra `_note` keys on hook groups
     # still registers the profile's hooks, so it is in sync; a changed timeout
     # is not (#1063).
-    if (-not $settingsDropped.Contains('"_note"')) {
-        throw 'FAIL: the staged settings.json has no _note to drop'
-    }
     $settings = $settingsDropped | ConvertFrom-Json
-    foreach ($evt in $settings.hooks.PSObject.Properties) {
-        foreach ($group in $evt.Value) { $group.PSObject.Properties.Remove('_note') }
-    }
-    $noNotes = $settings | ConvertTo-Json -Depth 32
-    if ($noNotes.Contains('"_note"')) { throw 'FAIL: the _note keys were not dropped' }
-    [System.IO.File]::WriteAllText($settingsPath, $noNotes, $utf8NoBom)
+    $settings.hooks.SessionEnd[0] | Add-Member -NotePropertyName '_note' -NotePropertyValue 'synthetic doc note' -Force
+    $withNotes = $settings | ConvertTo-Json -Depth 32
+    if (-not $withNotes.Contains('"_note"')) { throw 'FAIL: the _note key was not added' }
+    [System.IO.File]::WriteAllText($settingsPath, $withNotes, $utf8NoBom)
     $out = Invoke-Verify -Dir $proj -Arguments @()
     if ((Get-Findings $out).Count -ne 0) {
-        throw "FAIL: a settings.json without _note keys reported differences`n$((Get-Findings $out) -join "`n")"
+        throw "FAIL: a settings.json with _note keys reported differences`n$((Get-Findings $out) -join "`n")"
     }
     Assert-Contains $out 'SYNC: settings.json (hooks + permissions)'
     $settings = $settingsDropped | ConvertFrom-Json
@@ -232,11 +222,11 @@ try {
 
     # 5. Each kind of drift is reported; a CRLF and BOM rewrite is not.
     $hookVictim = if ($IsWindows) {
-        'bash-guard-dispatcher.ps1'
+        'prune-permission-rules.ps1'
     } else {
         (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
     }
-    $libVictim = (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards' 'lib') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
+    $libVictim = 'validate-commit-message.sh'
     $skillsRoot = Join-Path $claude 'skills'
     $skillVictim = (Get-ChildItem -LiteralPath $skillsRoot -File -Recurse | Where-Object { $_.Extension -ne '.md' } |
         Sort-Object FullName | Select-Object -First 1).FullName.Substring($skillsRoot.Length + 1) -replace '\\', '/'

@@ -1,14 +1,15 @@
 ---
 status: Active
 audience: maintainer
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-27
 supersedes: []
 superseded_by: null
 ---
 
 # Design: Tool-Neutral Layout
 
-> **Status**: accepted with epic #1074; the epic is complete with #1085 (the Stage 4 port comparison was not run)
+> **Status**: accepted with epic #1074; the epic is complete with #1085.
+> **Post-epic update (`#1146`)**: Client-side command guard hooks (`core/guards/`, `adapters/claude/hooks/*guard*`, `adapters/codex/hooks/`, `adapters/gemini/hooks/`, `tools/compare-codex-port.sh`) were retired in `hooks` v4.0.0 in favor of native hard boundaries (`permissions.deny`, OS sandboxes, Codex `rules/default.rules`, Git hooks). The Target Tree below shows the current structure; Stage 3/4 sections remain as historical records.
 > **Audience**: common_harness maintainers
 > **Tracks**: [#1074](https://github.com/kcenon/common_harness/issues/1074)
 
@@ -26,11 +27,11 @@ core/                     tool-neutral source
   rules/                  rules and reference documents read on demand
   skills/<name>/SKILL.md  one level deep, tool-neutral body
   agents/<name>.md        role definitions
-  guards/                 guard verdicts: command in, allow / block / ask and a reason out
 adapters/
-  claude/                 settings templates, hook registration, Claude-only skills and hooks
-  codex/                  config templates, hook registration, command rules, agent conversion
-tools/                    build, install and verify scripts
+  claude/                 settings templates, Claude-only skills, rules, and lifecycle hooks (`prune-permission-rules`)
+  codex/                  config templates, native command rules (`default.rules`), agent conversion
+  gemini/                 agent conversion (`adapters/gemini/agents/`)
+tools/                    build and generation scripts (`gen_agents.py`, `gen_rules.py`, `gen_skills.py`)
 ```
 
 | Directory | Holds | Does not hold |
@@ -39,9 +40,8 @@ tools/                    build, install and verify scripts
 | `core/rules/` | Path-scoped rules and reference documents that a session reads when the work calls for them | The trigger that loads them; that is per tool |
 | `core/skills/` | Skills whose body names actions, not tools, one directory per skill | Skills that direct Claude Code features; those stay under `adapters/claude/skills/` |
 | `core/agents/` | One role file per agent: name, description, whether it may write, instructions | Tool settings such as `tools`, `model` or `sandbox_mode` |
-| `core/guards/` | Guard verdict logic: a command string in, one of allow, block or ask and a reason out | Reading a hook payload or writing a tool's answer format |
-| `adapters/<tool>/` | What only that tool reads: settings or config templates, hook registration, generated agent files, tool-only skills and hooks | Rule text or guard logic |
-| `tools/` | Scripts that build the installed form, install it and verify it | As built, `tools/` holds the generators and `compare-codex-port.sh`; the install and verify scripts stayed under `scripts/` |
+| `adapters/<tool>/` | What only that tool reads: settings or config templates, native rules, generated agent files, tool-only skills and lifecycle hooks | Rule text shared across tools |
+| `tools/` | Generators (`gen_agents.py`, `gen_rules.py`, `gen_skills.py`) | Install and verify scripts (those stay under `scripts/`) |
 
 The existing paths (`global/`, `project/`, `plugin/`) keep working until the stage that moves them. No stage renames everything at once.
 
@@ -53,7 +53,7 @@ The existing paths (`global/`, `project/`, `plugin/`) keep working until the sta
 | Project instructions | `AGENTS.md` in the repository | `CLAUDE.md` imports `@AGENTS.md` | read directly |
 | Skills | `~/.agents/skills/` | copied to `~/.claude/skills/` | read directly |
 | On-demand rules | `~/.agents/rules/` | named by path; also installed to `.claude/rules/` with `paths:` | named by path |
-| Guard scripts | planned `~/.agents/guards/`; installed per tool, see [Stage 9 Results](#stage-9-results) | `~/.claude/hooks/guards/`, registered in `settings.json` | `~/.codex/hooks/guards/`, registered in `hooks.json` |
+| Native command rules | none | `permissions.deny` (`settings*.json`) | `rules/default.rules` (`forbidden` prefixes) |
 | Agent definitions | none | generated Markdown | generated TOML |
 | Permissions, approvals, model | none | per tool | per tool |
 

@@ -42,9 +42,7 @@ fi
 DIFF=$("$PYTHON" - <<'PY' "$UNIX_JSON" "$WIN_JSON"
 import json, os, re, sys
 
-DISPATCHERS = {
-    "bash-guard-dispatcher": "adapters/claude/hooks/bash-guard-dispatcher.ps1",
-}
+DISPATCHERS = {}
 
 _guard_cache = {}
 
@@ -107,10 +105,7 @@ win_set  = extract(sys.argv[2])
 # Bash sandbox read-deny covers secret reads through the shell (files under the
 # working directory and the home-anchored rules; see ENFORCEMENT.md), but Windows
 # has no OS sandbox, so the Windows Bash dispatcher keeps both guards.
-WIN_ONLY_ALLOW = {
-    ("PreToolUse", "Bash", "bash-sensitive-read-guard"),
-    ("PreToolUse", "Bash", "shell-env-secret-guard"),
-}
+WIN_ONLY_ALLOW = set()
 UNIX_ONLY_ALLOW = set()
 
 only_unix = sorted((unix_set - win_set) - UNIX_ONLY_ALLOW)

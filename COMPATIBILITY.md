@@ -28,12 +28,9 @@ Each hook event type requires a Claude Code version that supports it. If your Cl
 
 | Hook Event | Used By | Purpose |
 |---|---|---|
-| `PreToolUse` | dangerous-command-guard, merge-gate-guard (`Bash`); memory-write-guard (`Edit\|Write`) | Deny or ask before destructive operations; gate merges on CI; validate shared-memory writes |
-| `PostToolUse` | memory-access-logger (`Read`) | Log reads of shared-memory files (path only) |
-| `SessionStart` | memory-integrity-check | Print a short memory-sync health summary |
-| `SessionEnd` | prune-permission-rules | Prune `permissions.allow` entries that can never match again |
+| `SessionEnd` | `prune-permission-rules.{sh,ps1}` | Prune `permissions.allow` entries that can never match again |
 
-> This table lists only the events **this config wires**. #964 cut the set to 10 registrations and #1023 to these 6. The `PostToolUseFailure`, `Stop`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `PreCompact`, `TaskCreated`, `TaskCompleted`, `ConfigChange`, `CwdChanged`, `InstructionsLoaded` and `TeammateIdle` events (#964) and the `WorktreeCreate`, `WorktreeRemove` and `PermissionDenied` events (#1023) are no longer wired. The full official catalog is larger (~30 events as of 2026-05; see `code.claude.com/docs/en/hooks`). Unwired official events are not defects -- see `docs/official-spec-rereview-2026-05-29.md`.
+> Command guard hooks (`PreToolUse` / `BeforeTool`) were retired in `hooks` v4.0.0 (`#1146`) in favor of native `permissions.deny` rules and OS sandboxing. The standalone plugin fallback (`plugin/hooks/hooks.json`) retains `PreToolUse` `sensitive-file-guard` (gated by `~/.claude/.full-suite-active`) and the `PostToolUse` formatter.
 
 ### Settings Features
 
@@ -117,9 +114,7 @@ PowerShell read-only discovery allowlist.
 | `alwaysThinkingEnabled` | Stable | 2.0.0+ | Enable extended thinking by default. |
 | `effortLevel` | Stable | 2.0.0+ | Valid: `low`, `medium`, `high`, `xhigh`. **Note:** `max` is NOT officially supported despite our local schema permitting it ([tracked](https://github.com/kcenon/common_harness/issues/336)). |
 | `autoUpdatesChannel` | Stable | 2.1.0+ | `"stable"` or `"latest"`. |
-| `skipDangerousModePermissionPrompt` | Stable | 2.0.0+ | Ignored in project settings (security). |
-| `autoMode.classifyAllShell` / `soft_deny` | Documented | 2.1.335 (run) | Written only by the `auto` [guard ask mode](HOOKS.md#guard-ask-mode) (#1094), with `permissions.defaultMode: "auto"` and without `disableAutoMode`. Read from user, managed and `--settings` settings, not from project settings. Run on 2.1.335: with `classifyAllShell` a Bash allow rule no longer passes a command without the classifier; a hook `allow` still skips it, so the entries give no decision instead. |
-| `hooks.PreToolUse` matcher `Bash`, on Monitor commands | Documented | 2.1.314 | A `Bash` matcher also runs on a shell command started with the Monitor tool; its `deny` and `ask` apply, its `allow` and `updatedInput` do not. This is how the guard entries cover a Monitor loop (#1122). Not run here. |
+| `skipDangerousModePermissionPrompt` | Stable | 2.1.0+ | Ignored in project settings (security). |
 | `includeGitInstructions` | Stable | 2.0.0+ | Disables extra generated Git workflow guidance so repo rules remain authoritative. |
 | `skillListingBudgetFraction` | Stable | 2.1.0+ | Caps skill listing token budget. |
 | `disableSkillShellExecution` | Stable | 2.1.0+ | Prevents skill frontmatter shell execution. |
@@ -137,8 +132,8 @@ PowerShell read-only discovery allowlist.
 | `env.MAX_MCP_OUTPUT_TOKENS` | Undocumented | 2.0.0+ | MCP output token cap. Not on env-vars reference page. |
 | `env.SSL_CERT_FILE` | POSIX-only | — | CA bundle path for POSIX HTTP/TLS tooling. Intentionally absent from the Windows profile. |
 | `env.SSL_CERT_DIR` | POSIX-only | — | CA directory for POSIX HTTP/TLS tooling. Intentionally absent from the Windows profile. |
-| `env.CLAUDE_GUARD_ASK_MODE` | common_harness | 2.1.335 (run) | Not a Claude Code field: read by the guard entries. `resolve` turns on the [guard ask mode](HOOKS.md#guard-ask-mode); absent by default. Relies on the `permission_mode` field of the `PreToolUse` input (run on 2.1.335). |
-| `env.CLAUDE_GUARD_AUTO_PROFILE` | common_harness | 2.1.335 (run) | Not a Claude Code field: `1` marks the `auto` profile of the guard ask mode; without it the entries never leave a call to the auto mode classifier. |
+| `env.CLAUDE_GUARD_ASK_MODE` | **Retired** (`#1146`) | — | Retired with command guard hooks in `hooks` v4.0.0 (`settings-schema` 2.0.0); automatically stripped by installers via `SETTINGS_RETIRED_ENV_KEYS`. |
+| `env.CLAUDE_GUARD_AUTO_PROFILE` | **Retired** (`#1146`) | — | Retired alongside `CLAUDE_GUARD_ASK_MODE`; automatically stripped by installers on reinstall. |
 
 ### Operational guidance
 
@@ -228,54 +223,28 @@ When upgrading Claude Code itself:
 
 ### PowerShell parity status
 
-The README v1.7.0 changelog originally claimed "All 42 bash scripts now have PowerShell counterparts". That wording was inaccurate and has been retracted. The current authoritative coverage for the Claude Code hook entries in `adapters/claude/hooks/` (the core guards they call, in `core/guards/`, ship as the same pairs):
+The README v1.7.0 changelog originally claimed "All 42 bash scripts now have PowerShell counterparts". That wording was inaccurate and has been retracted. The current authoritative coverage for active Claude Code hook scripts in `adapters/claude/hooks/` (`prune-permission-rules.{sh,ps1}` after command guard retirement in `#1146`):
 
 | Surface | Bash count | PowerShell count | Coverage |
 |---|---:|---:|---:|
-| `adapters/claude/hooks/*.sh` | 3 | 3 | 3/3 (100%) |
-
-The counts cover paired guards only: `bash-sensitive-read-guard.ps1` and `shell-env-secret-guard.ps1` are Windows-only (#964), because macOS and Linux cover secret reads through the shell with the Bash sandbox read-deny (for files under the working directory, plus the home-anchored rules; see [ENFORCEMENT.md](ENFORCEMENT.md#secrets-outside-the-working-directory) for the list and the files left readable on purpose) while Windows has no OS sandbox, so both are excluded from the counts and from the parity audit.
-
-The `*.sh` ↔ `*.ps1` mapping is 1:1 for guards; the parity audit job in `.github/workflows/validate-hooks-doc.yml` fails the PR if the counts diverge. The same job also compares this hardcoded table against the live hook count so the documented coverage cannot drift silently.
-
-Dispatchers (`adapters/claude/hooks/*-dispatcher.*`) are excluded from both counts. A dispatcher is a per-platform execution strategy rather than a policy guard: the Windows Bash dispatcher exists because one `pwsh` cold start per guard on every Bash tool call dominated hook latency (15 guards before #964, 4 since), whereas POSIX spawns a cheap `bash` per guard and has nothing to consolidate. Its two files are two stages, not a pair: `bash-guard-dispatcher.sh` runs in the hook's own bash process and starts `bash-guard-dispatcher.ps1` only for a call a guard rule could match (#1041). Windows guard coverage is enforced separately by `tests/scripts/test-windows-hooks-parity.sh`, which diffs the dispatcher's routing table against the POSIX registrations.
+| `adapters/claude/hooks/*.sh` | 1 | 1 | 1/1 (100%) |
 
 Behavioral PowerShell hook coverage runs twice: the Linux/macOS hook workflow
 executes `tests/hooks/test-runner.ps1` under `pwsh`, and the native Windows job
 executes the same runner on `windows-latest` to catch Windows console encoding,
 path, and shell behavior differences.
 
-The script that produces the live count: `bash -c 'b=$(find adapters/claude/hooks -maxdepth 1 -type f -name "*.sh" ! -name "*-dispatcher.sh" | wc -l); p=$(find adapters/claude/hooks -maxdepth 1 -type f -name "*.ps1" ! -name "*-dispatcher.ps1" | wc -l); echo "$p/$b"'`.
-
-#### Cross-platform `timeout` fallback (`core/guards/lib/timeout-wrapper.sh`)
-
-`merge-gate-guard.sh` bounds its `gh pr checks` call via `_run_with_timeout`. The
-wrapper resolves to the first available implementation, in this order:
-
-1. **GNU `timeout`** — present on Linux (coreutils) and BSD distros that ship coreutils.
-2. **`gtimeout`** — installed by `brew install coreutils` on macOS.
-3. **`perl alarm`** — universal fallback. macOS ships `/usr/bin/perl` by default, so vanilla machines without Homebrew coreutils still get a bounded call.
-4. **Pure-bash `wait`/`kill`** — last-resort fallback for minimal images (e.g. busybox) that lack perl.
-
-All branches normalize to GNU-timeout exit semantics (exit 124 on budget exceeded). The PowerShell guard uses `Start-Job` + `Wait-Job -Timeout` for the same contract. Override the budget with `GH_CHECKS_TIMEOUT_SEC` (default `10`).
-
 ---
 
 ## Codex CLI
 
-The Codex target of the installers (`--tools codex`, `INSTALL_TOOLS`, or Codex CLI found on the machine; the older `--codex`, `--codex-only` and `INSTALL_CODEX` still work; see [docs/guides/CODEX.md](docs/guides/CODEX.md)) was run against **`codex-cli 0.172.0`** on macOS on 2026-12-02: the POSIX entry registered as a session-flag `PreToolUse` hook allowed, blocked and turned an ask into a block as designed. The installed `hooks.json`, the `/hooks` trust step and the Windows entry were not run against Codex.
+The Codex target of the installers (`--tools codex`, `INSTALL_TOOLS`, or Codex CLI found on the machine; the older `--codex`, `--codex-only` and `INSTALL_CODEX` still work; see [docs/guides/CODEX.md](docs/guides/CODEX.md)) distributes agent roles (`adapters/codex/agents/`), global instructions (`AGENTS.md`), `config.toml` templates (`adapters/codex/config/`), and native command rules (`adapters/codex/rules/default.rules`). Legacy `hooks.json` / `pre-tool-use.*` registrations were retired in `#1146`.
 
-What the target relies on, read in the `rust-v0.172.0` source:
+What the templates and rules rely on (checked against `codex-cli 0.172.0` on macOS and validated offline by `tests/scripts/test_codex_config.py`):
 
-- Hooks are a stable feature, on by default (`codex features list`).
-- A user `hooks.json` accepts only the top-level keys `description` and `hooks`; a `command` handler takes `command`, `commandWindows`, `timeout`, `async` and `statusMessage`.
-- Codex starts a hook command with the user's shell (`$SHELL -lc`) on POSIX and with `cmd.exe /C` on Windows, and sends `tool_name` `Bash` for every shell tool.
-- Trust is stored as `trusted_hash` under `[hooks.state."<hooks.json path>:pre_tool_use:<group>:<handler>"]` in the user's `config.toml`, and the hash covers the hook definition, not the script it runs.
-
-The `config.toml` templates and `rules/default.rules` of the target were checked against **`codex-cli 0.172.0`** on macOS on 2026-12-04, in a temporary `CODEX_HOME`: each template loads under `codex --strict-config doctor --json` with no startup warning, and `codex execpolicy check` loads the rules and gives each of their examples the declared decision. `tests/scripts/test-codex-rules.{sh,ps1}` repeat the rules check wherever `codex` is installed. Neither file was used in a Codex session, and nothing was run on Windows.
-
-Codex `0.173.0` changed how a failing hook is handled (`onFailure`); it was not run. A Codex upgrade repeats `tests/cross-tool/run-codex.sh` and the three checks of the guide.
+- Each `config.toml` template loads under `codex --strict-config doctor --json` with no startup warning (`approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, `network_access = false`).
+- `codex execpolicy check` verifies `adapters/codex/rules/default.rules` `prefix_rule(...)` blocks (`rm` of `/` and `gh repo delete`).
 
 ---
 
-*Last updated: 2026-12-05 | common_harness v1.17.0*
+*Last updated: 2026-12-27 | common_harness (`hooks` v4.0.0 / `settings-schema` 2.0.0)*
