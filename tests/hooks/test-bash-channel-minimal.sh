@@ -181,8 +181,6 @@ expect_if() {
 }
 expect_if PreToolUse dangerous-command-guard.sh "none"
 expect_if PreToolUse merge-gate-guard.sh "Bash(*gh pr merge*)"
-expect_if PreToolUse memory-write-guard.sh "none"
-expect_if PostToolUse memory-access-logger.sh "Read(~/.claude/**/memor*/**)"
 
 echo ""
 echo "=== Results: $PASS passed, $FAIL failed ==="

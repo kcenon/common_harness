@@ -42,36 +42,8 @@ mkdir -p "$CLAUDE_LOG_DIR" "$TMPDIR"
 unset CLAUDE_SESSION_ID
 SESSION="test-964-file-channel"
 
-# Same memory fixture as tests/hooks/test-memory-write-guard.sh: a HOME with a
-# memory-shared tree, the real validators linked in, and a test owner so
-# secret-check.sh runs its detection paths (#618).
 export HOME="$WORK/home"
-MEM="$HOME/.claude/memory-shared/memories"
-mkdir -p "$MEM" "$HOME/.claude/scripts/memory"
-for v in validate.sh secret-check.sh injection-check.sh; do
-    ln -sf "$REPO_ROOT/scripts/memory/$v" "$HOME/.claude/scripts/memory/$v"
-done
-export OWNER_EMAILS="test-owner@example.com"
-export OWNER_GITHUB_HANDLE="test-owner"
-export OWNER_HOME_USER="test-owner"
-
-CLEAN_BODY="---
-name: Clean memory
-description: A clean test fixture.
-type: feedback
----
-
-This is a body. **Why:** because we need a clean test fixture incident reference. **How to apply:** use this exact pattern when validating new feedback memories.
-"
-
-SECRET_BODY="---
-name: Bad memory
-description: Has a leaked AWS key.
-type: feedback
----
-
-body body body body body. **Why:** test reason. **How to apply:** key is AKIAIOSFODNN7EXAMPLE oh no.
-"
+mkdir -p "$HOME"
 
 # An ordinary project the session works in.
 PROJECT="$WORK/project"
@@ -195,16 +167,6 @@ expect allow "Write that creates a new file" "$(write_payload "$PROJECT/draft.md
 printf 'first' >"$PROJECT/draft.md"
 expect allow "Write that overwrites a file created earlier in the session" \
     "$(write_payload "$PROJECT/draft.md" 'second')"
-
-echo ""
-echo "[deny - memory-write-guard still gates the shared memory tree]"
-expect deny "Write of a memory file that contains a secret" \
-    "$(write_payload "$MEM/feedback_secret.md" "$SECRET_BODY")" "memory-write-guard.sh"
-printf '%s' "$CLEAN_BODY" >"$MEM/feedback_edit_target.md"
-expect deny "Edit that injects a secret into a memory file" \
-    "$(edit_payload "$MEM/feedback_edit_target.md" 'This is a body.' 'AKIAIOSFODNN7EXAMPLE leaked.')" "memory-write-guard.sh"
-# Positive control: the deny above is a finding, not a broken guard.
-expect allow "Write of a clean memory file" "$(write_payload "$MEM/feedback_clean.md" "$CLEAN_BODY")"
 
 echo ""
 echo "[permissions.deny covers every sensitive-file-guard pattern]"

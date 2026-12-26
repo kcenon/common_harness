@@ -368,7 +368,7 @@ deploy_bootstrap_hooks() {
     # 공유 검증 라이브러리 설치. 이를 쓰던 PreToolUse 가드는 #964에서 제거되었지만
     # scripts/install.sh와 같은 런타임 계약을 유지한다.
     if [ -d "$shared_lib_src" ]; then
-        for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+        for lib in validate-commit-message.sh validate-language.sh; do
             if [ -f "$shared_lib_src/$lib" ]; then
                 copy_bootstrap_files "$shared_lib_src" "$hooks_dst/lib" "$lib" 1 "hooks/lib" || return 1
             fi
@@ -379,8 +379,7 @@ deploy_bootstrap_hooks() {
         tokenize-shell.sh \
         timeout-wrapper.sh \
         validate-commit-message.sh \
-        validate-language.sh \
-        validate-traceability.sh; do
+        validate-language.sh; do
         if [ ! -f "$hooks_dst/lib/$lib" ]; then
             echo "required hook runtime library missing after deploy: hooks/lib/$lib" >&2
             return 1
@@ -393,24 +392,8 @@ deploy_bootstrap_hooks() {
 deploy_bootstrap_scripts() {
     local scripts_src="$INSTALL_DIR/global/scripts"
     local scripts_dst="$CLAUDE_DIR/scripts"
-    local memory_script
-
     if [ -d "$scripts_src" ]; then
         copy_bootstrap_files "$scripts_src" "$scripts_dst" "*.sh" 1 "scripts" || return 1
-    fi
-
-    # Memory sync scripts and validators (issue #958), same set as
-    # scripts/install.sh. settings.json registers memory-write-guard.sh, which
-    # allows the write unchecked when ~/.claude/scripts/memory/ lacks the
-    # validators, so they ship before settings.json is published. Unix-only
-    # (#795): bootstrap.ps1 has no counterpart.
-    if [ -d "$INSTALL_DIR/scripts/memory" ]; then
-        for memory_script in memory-sync.sh memory-status.sh memory-notify.sh; do
-            if [ -f "$INSTALL_DIR/scripts/$memory_script" ]; then
-                copy_bootstrap_files "$INSTALL_DIR/scripts" "$scripts_dst" "$memory_script" 1 "scripts" || return 1
-            fi
-        done
-        copy_bootstrap_files "$INSTALL_DIR/scripts/memory" "$scripts_dst/memory" "*.sh" 1 "scripts/memory" || return 1
     fi
 
     return 0
@@ -466,14 +449,6 @@ install_bootstrap_settings_and_hooks() {
             ;;
     esac
 
-    # The memory hooks are registered only where memory sync is set up (#1024).
-    local dropped_memory_hooks
-    dropped_memory_hooks="$(drop_memory_hooks_unless_synced "$settings_tmp")" || {
-        rm -f "$settings_tmp"
-        error "the memory hooks could not be removed from the staged settings. settings.json was not changed."
-    }
-    dropped_memory_hooks="$(printf '%s' "$dropped_memory_hooks" | tr '\n' ' ' | sed -e 's/ *$//')"
-
     if ! deploy_bootstrap_hooks; then
         rm -f "$settings_tmp"
         error "Hook 스크립트 배포 실패. settings.json을 변경하지 않았습니다."
@@ -494,9 +469,6 @@ install_bootstrap_settings_and_hooks() {
     fi
     if [ -n "$retired_keys" ]; then
         info "removed retired setting: $retired_keys"
-    fi
-    if [ -n "$dropped_memory_hooks" ]; then
-        info "memory sync not set up, so these hooks are not registered: $dropped_memory_hooks (rerun the installer after setting it up; see docs/MEMORY_SYNC.md)"
     fi
     if [ "$guard_mode" != "ask" ]; then
         warning "guard ask mode: $guard_mode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."
@@ -625,9 +597,15 @@ install_global() {
     # `_internal/` 하위 격리 + `disable-model-invocation: true`가 적용된 스킬군은
     # Claude Code 슬래시 카탈로그에 노출되지 않으며, 글로벌 CLAUDE.md의
     # "Skill Aliases" 키워드 목록에 따라 leading keyword 호출로만 실행된다.
-    if [ -d "$INSTALL_DIR/global/skills" ]; then
+    if [ -d "$INSTALL_DIR/core/skills" ]; then
         mkdir -p "$CLAUDE_DIR/skills"
-        manifest_copy_tree "$INSTALL_DIR/global/skills" "$CLAUDE_DIR/skills" "skills"
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/lib/shared-skills.sh"
+        local gskills_tmp
+        gskills_tmp="$(manifest_mktemp gskills -d)" || error "the global skills could not be staged."
+        stage_claude_skills "$INSTALL_DIR" global "$gskills_tmp"
+        manifest_copy_tree "$gskills_tmp" "$CLAUDE_DIR/skills" "skills"
+        rm -rf "$gskills_tmp"
         skill_count=$(find "$CLAUDE_DIR/skills" -name "SKILL.md" | wc -l | tr -d ' ')
         success "글로벌 skills 설치 완료 (${skill_count}개)"
     fi
@@ -766,18 +744,24 @@ install_project() {
     install_project_agents_md "$INSTALL_DIR" "$PROJECT_DIR" || error "AGENTS.md could not be installed."
 
     # .claude 디렉토리 설치
-    if [ -d "$INSTALL_DIR/project/.claude/rules" ]; then
+    if [ -d "$INSTALL_DIR/core/rules" ] || [ -d "$INSTALL_DIR/adapters/claude/rules" ]; then
         local rules_tmp
         rules_tmp="$(manifest_mktemp rules -d)" || error "the project rules could not be rendered."
-        cp -R "$INSTALL_DIR/project/.claude/rules"/. "$rules_tmp/"
+        stage_claude_rules "$INSTALL_DIR" "$rules_tmp"
         # issue #760: 복사된 rules/ 안의 .md.tmpl을 정책 phrase로 치환
         # (install.sh와 동일한 single-source 렌더 함수)
         render_policy_tmpls_in_dir "$rules_tmp"
         manifest_copy_tree "$rules_tmp" "$PROJECT_DIR/.claude/rules" ".claude/rules"
         rm -rf "$rules_tmp"
     fi
-    [ -d "$INSTALL_DIR/project/.claude/reference" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/reference" "$PROJECT_DIR/.claude/reference" ".claude/reference"
-    [ -d "$INSTALL_DIR/project/.claude/skills" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/skills" "$PROJECT_DIR/.claude/skills" ".claude/skills"
+    [ -d "$INSTALL_DIR/core/rules/reference" ] && manifest_copy_tree "$INSTALL_DIR/core/rules/reference" "$PROJECT_DIR/.claude/reference" ".claude/reference"
+    if [ -d "$INSTALL_DIR/core/skills" ]; then
+        local pskills_tmp
+        pskills_tmp="$(manifest_mktemp pskills -d)" || error "the project skills could not be staged."
+        stage_claude_skills "$INSTALL_DIR" project "$pskills_tmp"
+        manifest_copy_tree "$pskills_tmp" "$PROJECT_DIR/.claude/skills" ".claude/skills"
+        rm -rf "$pskills_tmp"
+    fi
     [ -d "$INSTALL_DIR/project/.claude/commands" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/commands" "$PROJECT_DIR/.claude/commands" ".claude/commands"
     [ -d "$INSTALL_DIR/project/.claude/agents" ] && manifest_copy_tree "$INSTALL_DIR/project/.claude/agents" "$PROJECT_DIR/.claude/agents" ".claude/agents"
     [ -f "$INSTALL_DIR/project/.claude/settings.json" ] && manifest_copy_file "$INSTALL_DIR/project/.claude/settings.json" "$PROJECT_DIR/.claude/settings.json" ".claude/settings.json" || true
@@ -805,13 +789,21 @@ resolve_bootstrap_tools() {
     if install_tools_has "$INSTALL_TOOLS" codex && ! command -v jq > /dev/null 2>&1; then
         if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
             warning "Codex CLI was found, but jq is missing, which its hook entry needs: the Codex adapter is skipped."
-            INSTALL_TOOLS="$(normalize_install_tools "${INSTALL_TOOLS%codex}")" || INSTALL_TOOLS=claude
+            INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)codex(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
         else
             error "Codex target: jq is required by the hook entry and was not found; install jq and run again."
         fi
     fi
+    if install_tools_has "$INSTALL_TOOLS" gemini && ! command -v jq > /dev/null 2>&1; then
+        if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
+            warning "Gemini CLI was found, but jq is missing, which its hook entry needs: the Gemini adapter is skipped."
+            INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)gemini(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
+        else
+            error "Gemini target: jq is required by the hook entry and was not found; install jq and run again."
+        fi
+    fi
     if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-        info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex)"
+        info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
     else
         info "Tools: $INSTALL_TOOLS"
     fi
@@ -838,6 +830,27 @@ install_bootstrap_codex() {
     install_codex_target "$INSTALL_DIR" || error "Codex target install failed. See the message above."
 }
 
+# install_bootstrap_gemini: the shared tree, unless the global install wrote it
+# in this run, and the Gemini CLI adapter (scripts/lib/gemini-target.sh).
+install_bootstrap_gemini() {
+    info "Gemini CLI adapter 설치 중..."
+    if ! type manifest_copy_file >/dev/null 2>&1; then
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/install-manifest.sh"
+    fi
+    if [ "${BOOTSTRAP_SHARED_INSTALLED:-0}" != "1" ]; then
+        [ -n "${CONTENT_LANGUAGE:-}" ] || CONTENT_LANGUAGE="$(read_settings_content_language "$HOME/.claude/settings.json")"
+        CONTENT_LANGUAGE="${CONTENT_LANGUAGE:-english}"
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/lib/shared-instructions.sh"
+        install_shared_instructions "$INSTALL_DIR" || error "~/.agents could not be installed."
+        BOOTSTRAP_SHARED_INSTALLED=1
+    fi
+    # shellcheck disable=SC1091
+    source "$INSTALL_DIR/scripts/lib/gemini-target.sh"
+    install_gemini_target "$INSTALL_DIR" || error "Gemini target install failed. See the message above."
+}
+
 # 메인 실행
 main() {
     check_dependencies
@@ -847,11 +860,16 @@ main() {
     clone_repository
     resolve_bootstrap_tools
     if ! install_tools_has "$INSTALL_TOOLS" claude; then
-        # Codex alone: no Claude Code CLI check, no install type, no ~/.claude.
-        install_bootstrap_codex
+        # Non-Claude tools only: no Claude Code CLI check, no install type, no ~/.claude.
+        if install_tools_has "$INSTALL_TOOLS" codex; then
+            install_bootstrap_codex
+        fi
+        if install_tools_has "$INSTALL_TOOLS" gemini; then
+            install_bootstrap_gemini
+        fi
         echo ""
-        success "설치 완료! (shared tree: ~/.agents, Codex CLI: ${CODEX_HOME:-$HOME/.codex})"
-        info "확인: cd $INSTALL_DIR && ./scripts/verify.sh --tools codex"
+        success "설치 완료! (shared tree: ~/.agents, tools: $INSTALL_TOOLS)"
+        info "확인: cd $INSTALL_DIR && ./scripts/verify.sh --tools $INSTALL_TOOLS"
         return 0
     fi
     ensure_claude_cli
@@ -881,6 +899,9 @@ main() {
     if install_tools_has "$INSTALL_TOOLS" codex && [ "$INSTALL_TYPE" != "4" ]; then
         install_bootstrap_codex
     fi
+    if install_tools_has "$INSTALL_TOOLS" gemini && [ "$INSTALL_TYPE" != "4" ]; then
+        install_bootstrap_gemini
+    fi
 
     echo ""
     echo "======================================================"
@@ -894,6 +915,9 @@ main() {
     [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ] && echo "  📂 프로젝트 설정: $PROJECT_DIR"
     if install_tools_has "$INSTALL_TOOLS" codex && [ "$INSTALL_TYPE" != "4" ]; then
         echo "  📂 Codex CLI: ${CODEX_HOME:-$HOME/.codex} (shared tree: ~/.agents)"
+    fi
+    if install_tools_has "$INSTALL_TOOLS" gemini && [ "$INSTALL_TYPE" != "4" ]; then
+        echo "  📂 Gemini CLI: ${GEMINI_HOME:-$HOME/.gemini} (shared tree: ~/.agents)"
     fi
 
     echo ""

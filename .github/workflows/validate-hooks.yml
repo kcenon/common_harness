@@ -9,13 +9,13 @@ on:
       - 'tests/**'
       - 'adapters/claude/hooks/**'
       - 'adapters/codex/**'
+      - 'adapters/gemini/**'
       - 'core/guards/**'
       - 'core/rules/**'
       - 'core/skills/**'
       - 'hooks/**'
       - 'tests/hooks/**'
       - 'tests/hooks/fixtures/**'
-      - 'tests/batch_drift_benchmark/**'
       - 'plugin/**'
       - 'plugin-lite/**'
       - 'tests/plugin/**'
@@ -98,12 +98,6 @@ jobs:
         # allow path must stay silent on stdout (#715). Wired by #850.
         run: bash tests/hook-json-escape.sh
 
-      - name: Run hook JSON-escape regression tests (group 1)
-        # #578: user-controlled reason/feedback/context strings must be
-        # jq-escaped by the group-1 hooks so adversarial characters cannot flip
-        # the decision field or break the JSON literal.
-        run: bash tests/hook-json-escape-group1.sh
-
       - name: Run hook JSON-escape regression tests (group 2)
         # #579: same escaping contract across the group-2 hooks.
         run: bash tests/hook-json-escape-group2.sh
@@ -112,23 +106,6 @@ jobs:
         # #639: every whitelisted SonarQube rule keeps a before/after fixture
         # pair that matches, byte-for-byte, its auto-fixable-rules.md pattern.
         run: bash tests/sonar-fix/test-fixtures.sh
-
-      - name: Run batch drift regression runner tests
-        # Offline unit tests for tests/batch_drift_regression/run-regression.sh
-        # (argument parsing, dry-run output, threshold loading, assertions).
-        run: bash tests/batch_drift_regression/test-run-regression.sh
-
-      - name: Run drift benchmark extractor tests
-        run: bash tests/batch_drift_benchmark/test-extractors.sh
-
-      - name: Run scratch repo seeding tests
-        run: bash tests/batch_drift_benchmark/test-seed-scratch-repo.sh
-
-      - name: Run aggregator tests
-        run: bash tests/batch_drift_benchmark/test-aggregate-results.sh
-
-      - name: Run benchmark orchestrator tests
-        run: bash tests/batch_drift_benchmark/test-run-benchmark.sh
 
       - name: Run plugin standalone regression tests
         # Validates plugin/hooks/hooks.json inline guards when no probe
@@ -290,6 +267,16 @@ jobs:
         # (-CodexOnly). The Windows job below runs it natively.
         run: pwsh -NoProfile -File tests/scripts/test-install-codex.ps1
 
+      - name: Run Gemini target installer test
+        # #1124: install.sh --tools gemini and verify.sh --tools gemini in a
+        # scratch HOME; ~/.claude, user settings.json and GEMINI.md stay intact.
+        run: bash tests/scripts/test-install-gemini.sh
+
+      - name: Run Gemini target installer test (PowerShell)
+        # #1124: PowerShell counterpart for install.ps1 -Tools gemini and
+        # verify.ps1 -Tools gemini. The Windows job below runs it natively.
+        run: pwsh -NoProfile -File tests/scripts/test-install-gemini.ps1
+
       - name: Run Codex config template and rules grammar test
         # #1078: the config.toml templates parse as TOML with documented keys
         # only, and rules/default.rules is prefix_rule() calls whose examples
@@ -352,17 +339,6 @@ jobs:
           bash tests/scripts/test-backup-hooks.sh
           pwsh -NoProfile -File tests/scripts/test-backup-hooks.ps1
 
-      - name: Run install_memory_sync hook installer test
-        # Proves scripts/install.sh runs the memory repo's install-hooks.sh
-        # and warns when the clone has none (#959).
-        run: bash tests/scripts/test-install-memory-sync-hooks.sh
-
-      - name: Run memory script deployment test
-        # Proves a global install deploys the memory sync scripts and the
-        # validators memory-write-guard.sh needs, so the guard denies a secret
-        # instead of failing open (#958).
-        run: bash tests/scripts/test-install-deploys-memory-scripts.sh
-
       - name: Run hook-wiring parity test (settings.json <-> settings.windows.json)
         # Catches dormant guards: a .ps1 hook present in adapters/claude/hooks/ but not
         # wired into settings.windows.json (or POSIX-only drift). This is the
@@ -414,6 +390,11 @@ jobs:
         # starts it on Windows.
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-codex.ps1
+
+      - name: Run Gemini target installer test on native Windows
+        # #1124: native Windows coverage for install.ps1 -Tools gemini.
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-gemini.ps1
 
       - name: Run Codex command rules test on native Windows
         # #1078: the Windows guards block every command the rules forbid.
@@ -487,7 +468,7 @@ jobs:
             fi
           done < <(git ls-files '*.sh')
           # Strict loop: hook + benchmark scripts held to the stricter warning bar.
-          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh core/guards/*.sh tests/batch_drift_benchmark/*.sh; do
+          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh adapters/gemini/hooks/*.sh core/guards/*.sh; do
             echo "Checking (warning) $script..."
             if ! shellcheck -S warning -e SC2086 "$script"; then
               failed=1

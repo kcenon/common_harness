@@ -24,7 +24,7 @@ and, when it exists, `README.ko.md` by default. It resolves paths from its own
 checkout and accepts explicit file paths and `--root` for other checkouts or
 fixtures. Findings use `path:line: rule: message`. Violations and unreadable
 files return a nonzero status. It never uses the network.
-[Validate Skills](../../.github/workflows/validate-skills.yml) runs the tests and
+[Documentation Audit](../../.github/workflows/doc-audit.yml) runs the tests and
 the linter on pull requests that change a README, `VERSION_MAP.yml`, `docs/`,
 the linter or its test, or a workflow file.
 

@@ -33,7 +33,7 @@ set -uo pipefail
 if [[ $# -gt 0 ]]; then
     files=("$@")
 else
-    mapfile -t files < <(find project/.claude/rules -name '*.md' -type f | sort)
+    mapfile -t files < <(find core/rules adapters/claude/rules -name '*.md' -not -path 'core/rules/reference/*' -type f | sort)
 fi
 
 if [[ ${#files[@]} -eq 0 ]]; then

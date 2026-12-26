@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for global/skills/_internal/issue-work/scripts/agents.sh
+# Test suite for core/skills/issue-work/scripts/agents.sh
 # Run: bash tests/issue-work/test-agents.sh
 #
 # Drives the subagent spawn-contract + single-writer-lease stage
@@ -23,7 +23,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
 ROOT_DIR="$PWD"
-AGENTS="$ROOT_DIR/global/skills/_internal/issue-work/scripts/agents.sh"
+AGENTS="$ROOT_DIR/core/skills/issue-work/scripts/agents.sh"
 
 PASS=0
 FAIL=0

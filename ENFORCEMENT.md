@@ -27,7 +27,6 @@ The four command guards (`dangerous-command-guard`, `merge-gate-guard`, and on W
 | `cat .env`, `grep AWS_ ~/.aws/credentials`, `cat ~/.netrc` via Bash | Bash sandbox read-deny of the same files (macOS, Linux; see [Secrets outside the working directory](#secrets-outside-the-working-directory)); `bash-sensitive-read-guard` in the Windows Bash dispatcher | Read denied | Use a non-secret config; if you really need it, ask the user out-of-band |
 | `echo $API_KEY`, `printenv GITHUB_TOKEN` via Bash on Windows | `shell-env-secret-guard` in the Windows Bash dispatcher | Denied (a bare `env` dump only warns) | Reference the variable name, not its value |
 | `Edit`/`Write` on a file you have not yet `Read` | Native Edit/Write tool contract | Tool error | Call `Read` on the exact path, then retry |
-| Edit/Write under `~/.claude/memory-shared/memories/` | `memory-write-guard` (PreToolUse) | Denied when the structure, secret or owner check fails | Fix the memory file; see `docs/MEMORY_VALIDATION_SPEC.md` |
 | `git commit -m "..."` in a repository with the git hooks installed | `commit-msg` git hook | Non-Conventional-Commits format, AI/Claude attribution, emojis | Rewrite to `type(scope): description`, drop attribution |
 | `gh pr create --base main` (head is neither `develop` nor `release/*`) | `validate-pr-target.yml` (server-side) | PR auto-closed with a comment | Target `develop` instead |
 
@@ -45,7 +44,7 @@ Issue #964 removed the hooks that enforced these rules. They stay as instruction
 | Shell writes go through Edit/Write | Bash sandbox write allowlist (macOS, Linux); `global/CLAUDE.md` |
 | No secret-bearing environment variable printed to the transcript (macOS, Linux) | None; the sandbox read-deny covers files, not the environment |
 | Team and task limits | None; Claude Code allows one team per session |
-| Review loops between an orchestrator, a worker and a reviewer: what may be verified again, the round budget, the stop signal | The templates of the `harness` skill and its [verification contract](adapters/claude/skills/harness/reference/verification-contract.md). No hook reads the evidence ledger or blocks a tool call because of it. CI checks only that a harness reference which mentions a review loop links to the contract (`tests/scripts/test-verification-contract.sh`) |
+| Review loops between an orchestrator, a worker and a reviewer: what may be verified again, the round budget, the stop signal | The templates of the `harness` skill and its [verification contract](global/skills/_internal/harness/reference/verification-contract.md). No hook reads the evidence ledger or blocks a tool call because of it. CI checks only that a harness reference which mentions a review loop links to the contract (`tests/scripts/test-verification-contract.sh`) |
 
 ## Secrets outside the working directory
 
@@ -62,14 +61,25 @@ In the table, "Run" marks a cost observed with `sandbox-exec` on fake files unde
 | `~/.pypirc` | Denied | Only upload tools read it; `pip install` does not. A sandboxed upload tool loses the stored credentials; retry it unsandboxed. Reasoned. |
 | `~/.docker/config.json` | Denied | `docker *` is in `sandbox.excludedCommands`, so a `docker` alone in a call is unaffected. A sandboxed compound call still runs, with a warning that it cannot load the file. Run. |
 | `~/.kube/config` | Denied | None known: no cluster endpoint is allow-listed, and no documented workflow uses the file. Reasoned. |
-| `~/.gnupg/` | Denied | None known: configure Git SSH commit signing (`gpg.format=ssh`) instead. GnuPG 2.1+ does every secret-key operation in `gpg-agent` over a Unix socket, and the sandbox blocks agent sockets (verified for `ssh-agent`), so a sandboxed `gpg` cannot sign today. Reasoned: this is not a live test, because `gpg` was not installed. |
+| `~/.gnupg/` | Denied | None known: this repository documents [SSH signing](docs/SSH_COMMIT_SIGNING.md) only. GnuPG 2.1+ does every secret-key operation in `gpg-agent` over a Unix socket, and the sandbox blocks agent sockets (verified for `ssh-agent`), so a sandboxed `gpg` cannot sign today. Reasoned: this is not a live test, because `gpg` was not installed. |
 | `~/.config/gh/hosts.yml` | Denied | `gh *` is in `sandbox.excludedCommands`, so a `gh` alone in a call is unaffected. A `gh` in a compound call, or in a helper script such as `scripts/gh/*.sh`, stays sandboxed: on macOS it already fails on TLS ([gh Caveat](docs/SANDBOX_TLS.md#gh-caveat)), on Linux it now loses the token too. `git` with `gh auth setup-git` is in the same position. Both fail loudly and can be retried unsandboxed. Reasoned. |
 | `~/.npmrc` | Readable on purpose | npm reads it for the registry and for auth. A deny makes npm silently use the public registry, so a private-registry user would resolve packages from the wrong source with no error. Run. Because sandboxed Bash can read the file, keep tokens out of it: `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`. |
-| `~/.ssh` private keys | Readable on purpose | The sandbox blocks the `ssh-agent` socket, so a sandboxed `git commit` signed with an SSH key (`gpg.format=ssh`) reads the private key file directly. A `Read(~/.ssh/...)` deny would make every sandboxed signed commit fail. |
+| `~/.ssh` private keys | Readable on purpose | The sandbox blocks the `ssh-agent` socket, so a sandboxed `git commit` signed with an SSH key, as [docs/SSH_COMMIT_SIGNING.md](docs/SSH_COMMIT_SIGNING.md) sets up, reads the private key file directly. A `Read(~/.ssh/...)` deny would make every sandboxed signed commit fail. |
 
 For a file that is readable on purpose, from another project directory the Read tool asks before it reads the file (it is outside the working directory), and the sandbox does not deny a Bash read of it. Before #964, `bash-sensitive-read-guard.sh` denied such reads anywhere.
 
 Windows has no OS sandbox. The `Read(~/...)` rules cover the Read tool, and the Bash channel relies on `bash-sensitive-read-guard.ps1`, which matches these files in the command text wherever they are, `.npmrc` and `.ssh/id_*` included. A text match does not stop a tool that reads its own config, so the costs above do not apply there. `gh` keeps its file in `%AppData%\GitHub CLI\hosts.yml` on Windows, outside the `~/` rule: the guard matches that path, and the Read tool asks before it reads the file.
+
+## Native-First Policy
+
+Every custom hook or guard must justify why the coding agent's native controls (`permissions.deny`, OS sandbox, Edit/Write contracts, server-side branch protection) cannot replace it. Once an upstream tool provides a native equivalent, delete the custom hook immediately (following `#964`).
+
+| Remaining custom hook | Why not native? |
+|-----------------------|-----------------|
+| `dangerous-command-guard` | Native permission rules match command prefixes only and cannot inspect shell wrappers (`bash -c`, `eval`, `sudo`, pipes) or git worktree cleanliness. |
+| `merge-gate-guard` | Native controls do not query live GitHub PR check buckets before `gh pr merge`. |
+| `prune-permission-rules` | SessionEnd hygiene for stale project-local allow entries; no native equivalent. |
+| `bash-sensitive-read-guard.ps1`, `shell-env-secret-guard.ps1` | Windows has no OS sandbox read-deny for Bash/PowerShell commands. |
 
 ## CI gates (server-side)
 
@@ -77,18 +87,16 @@ These run on GitHub Actions and gate the PR independently of the local hooks abo
 
 | Workflow | What it checks | Blocking? |
 |----------|----------------|-----------|
-| `validate-hooks.yml` | `tests/hooks/test-runner.sh`, shellcheck on `adapters/claude/hooks/*.sh` and `core/guards/*.sh` | Yes — fails the PR |
-| `validate-hooks-doc.yml` | `HOOKS.md` matches `bash scripts/gen-hooks-md.sh --check` | Yes — fails the PR if hook headers and HOOKS.md drift |
+| `validate-hooks.yml` | `tests/hooks/test-runner.{sh,ps1}`, installer/verify tests, shellcheck on hooks and guards | Yes — fails the PR |
+| `validate-skills.yml` | SKILL.md schema, rule frontmatter, README lint, always-loaded context budget, generators | Yes — fails the PR |
 | `validate-pr-target.yml` | Auto-closes PRs targeting `main` from non-`develop` branches | Yes — server-side close |
-| `validate-skills.yml` | SKILL.md schema and frontmatter | Yes |
-| `batch-drift-regression.yml` | Drift-benchmark regression for batch workflows | Yes |
 | `post-release-develop-reset.yml` | Recreates `develop` from `main` after a release merge | Informational |
 
 ## Fail-policy quick reference
 
 - **Fail-closed**: `dangerous-command-guard` (unparseable input, or a `bash -c` / `eval` payload it cannot inspect), `pre-push`, and on Windows `bash-sensitive-read-guard` and `shell-env-secret-guard`.
-- **Fail-open** (gate is best-effort; transient tooling failures should not block legit work): `merge-gate-guard` (on `gh` errors), `memory-write-guard` (on its own internal failure, #521).
-- **Non-blocking** (informational / lifecycle): `prune-permission-rules`, `memory-integrity-check`, `memory-access-logger`.
+- **Fail-open** (gate is best-effort; transient tooling failures should not block legit work): `merge-gate-guard` (on `gh` errors).
+- **Non-blocking** (informational / lifecycle): `prune-permission-rules`.
 - **Core guard missing** (an install without `~/.claude/hooks/guards/`): the Claude Code entry of `dangerous-command-guard`, `bash-sensitive-read-guard` and `shell-env-secret-guard` denies; the entry of `merge-gate-guard` allows and tells the model the CI gate did not run, as on a `gh` error.
 
 ## Bypass
@@ -99,7 +107,7 @@ These run on GitHub Actions and gate the PR independently of the local hooks abo
 
 ## See also
 
-- [HOOKS.md › Auto-Generated Hook Catalog](HOOKS.md#auto-generated-hook-catalog) — full list, regenerated from script headers.
+- [HOOKS.md](HOOKS.md) — full hook reference and design notes.
 - [PREREQUISITES.md](PREREQUISITES.md) — install commands per OS.
 - [docs/branching-strategy.md](docs/branching-strategy.md) — branch model and CI policy in detail.
 - [core/instructions/global.md](core/instructions/global.md) — attribution and language policy (rendered from `global.md.tmpl`; `global/commit-settings.md` keeps the Claude Code part).

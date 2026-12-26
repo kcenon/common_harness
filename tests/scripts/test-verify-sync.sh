@@ -34,34 +34,26 @@ mkdir -p "$HOME_DIR/.agents"
 cp "$REPO_ROOT/core/instructions/global.md" "$HOME_DIR/.agents/instructions.md"
 # The rule files the shared instructions name (#1082).
 cp -R "$REPO_ROOT/core/rules" "$HOME_DIR/.agents/rules"
-# The shared skills of each scope (#1080): those with a Claude Code copy
-# under global/skills/_internal/ go to ~/.agents/skills/, those under
-# project/.claude/skills/ to the project .agents/skills/.
+# shellcheck disable=SC1091
+source "$REPO_ROOT/scripts/lib/shared-rules.sh"
+# shellcheck disable=SC1091
+source "$REPO_ROOT/scripts/lib/shared-skills.sh"
 copy_shared_skills() {
-    local claude_copy="$1" dest="$2" dir name
+    local scope="$1" dest="$2" name
     mkdir -p "$dest"
-    for dir in "$REPO_ROOT"/core/skills/*/; do
-        name="$(basename "$dir")"
-        [ -f "$claude_copy/$name/SKILL.md" ] && cp -R "${dir%/}" "$dest/$name"
+    for name in $(shared_skill_names "$REPO_ROOT" "$scope"); do
+        cp -R "$REPO_ROOT/core/skills/$name" "$dest/$name"
     done
     return 0
 }
-copy_shared_skills "$REPO_ROOT/global/skills/_internal" "$HOME_DIR/.agents/skills"
+copy_shared_skills global "$HOME_DIR/.agents/skills"
 if [ "$win" -eq 1 ]; then
     settings_profile="$REPO_ROOT/global/settings.windows.json"
 else
     settings_profile="$REPO_ROOT/global/settings.json"
 fi
-# This HOME has no memory sync, so the installers publish the profile without
-# the memory hooks (#1024). Their own helper drops them here too.
 cp "$settings_profile" "$CLAUDE/settings.json"
-(
-    export HOME="$HOME_DIR"
-    unset CLAUDE_MEMORY_REPO_URL
-    . "$REPO_ROOT/scripts/install-manifest.sh"
-    drop_memory_hooks_unless_synced "$CLAUDE/settings.json" > /dev/null
-)
-cp -R "$REPO_ROOT/global/skills" "$CLAUDE/skills"
+stage_claude_skills "$REPO_ROOT" global "$CLAUDE/skills"
 for f in "$REPO_ROOT"/adapters/claude/hooks/*; do
     if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/"; fi
 done
@@ -74,27 +66,20 @@ done
 for f in "$REPO_ROOT"/core/guards/lib/*; do
     if [ -f "$f" ]; then cp "$f" "$CLAUDE/hooks/lib/"; fi
 done
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     cp "$REPO_ROOT/hooks/lib/$lib" "$CLAUDE/hooks/lib/"
 done
-# Memory sync scripts and validators: install.sh / bootstrap.sh only (#958).
-# Memory sync is Unix-only (#795), so install.ps1 deploys none of them.
-if [ "$win" -eq 0 ]; then
-    mkdir -p "$CLAUDE/scripts/memory"
-    for f in memory-sync.sh memory-status.sh memory-notify.sh; do
-        cp "$REPO_ROOT/scripts/$f" "$CLAUDE/scripts/"
-    done
-    cp "$REPO_ROOT"/scripts/memory/*.sh "$CLAUDE/scripts/memory/"
-fi
-
 # Project layer. The installers render rules/X.md.tmpl over X.md.
 cp "$REPO_ROOT/project/CLAUDE.md" "$REPO_ROOT/project/.claudeignore" "$PROJ/"
 cp "$REPO_ROOT/core/instructions/project.md" "$PROJ/AGENTS.md"
 mkdir -p "$PROJ/.agents"
 cp -R "$REPO_ROOT/core/rules" "$PROJ/.agents/rules"
-copy_shared_skills "$REPO_ROOT/project/.claude/skills" "$PROJ/.agents/skills"
+copy_shared_skills project "$PROJ/.agents/skills"
 cp "$REPO_ROOT/project/.claude/settings.json" "$PROJ/.claude/"
-for d in rules reference skills commands agents; do
+cp -R "$REPO_ROOT/core/rules/reference" "$PROJ/.claude/reference"
+stage_claude_rules "$REPO_ROOT" "$PROJ/.claude/rules"
+stage_claude_skills "$REPO_ROOT" project "$PROJ/.claude/skills"
+for d in commands agents; do
     if [ -d "$REPO_ROOT/project/.claude/$d" ]; then
         cp -R "$REPO_ROOT/project/.claude/$d" "$PROJ/.claude/$d"
     fi
@@ -132,12 +117,6 @@ run_verify "$PROJ"
 [ -z "$(findings)" ] || fail "a complete install reported differences"
 expect "SYNC: project/.claude/rules/core/communication.md (rendered)"
 expect "SYNC: hooks/lib/"
-if [ "$win" -eq 0 ]; then
-    expect "SYNC: scripts/memory-sync.sh"
-    expect "SYNC: scripts/memory/validate.sh"
-else
-    grep -q 'scripts/memory' "$OUT" && fail "a Windows tree checked the memory scripts"
-fi
 echo "complete install: PASS"
 
 # 2. Outside a project the section is skipped unless --project-dir is given.
@@ -174,21 +153,7 @@ cp "$REPO_ROOT/core/instructions/global.md" "$HOME_DIR/.agents/instructions.md"
 cp "$REPO_ROOT/core/instructions/project.md" "$PROJ/AGENTS.md"
 echo "rendered shared instructions: PASS"
 
-# 4. settings.json is compared with the profile as this machine receives it
-# (#1024). Without memory sync, a deployed file that still registers the memory
-# hooks is stale; with ~/.claude/memory-shared it is what the installer writes.
 cp "$CLAUDE/settings.json" "$TMP/settings.json.dropped"
-grep -q 'memory-' "$TMP/settings.json.dropped" && fail "the staged settings.json still has a memory hook"
-cp "$settings_profile" "$CLAUDE/settings.json"
-run_verify "$PROJ"
-expect "DIFF: settings.json (hooks + permissions) -- hooks"
-mkdir -p "$CLAUDE/memory-shared"
-run_verify "$PROJ"
-[ -z "$(findings)" ] || fail "with memory-shared, the full profile reported differences"
-expect "SYNC: settings.json (hooks + permissions)"
-rmdir "$CLAUDE/memory-shared"
-cp "$TMP/settings.json.dropped" "$CLAUDE/settings.json"
-echo "memory hooks in settings.json: PASS"
 
 # 4b. Where only TMPDIR is writable, the expected profile is still built, and
 # where no temp file can be created the check says so instead of reporting a
@@ -257,16 +222,16 @@ echo "env values the profile owns: PASS"
 
 # 5. Each kind of drift is reported; a CRLF and BOM rewrite is not.
 if [ "$win" -eq 1 ]; then
-    hook_victim="edit-guard-dispatcher.ps1"
+    hook_victim="bash-guard-dispatcher.ps1"
 else
     hook_victim="$(cd "$REPO_ROOT/adapters/claude/hooks" && find . -maxdepth 1 -name '*.sh' -type f | LC_ALL=C sort | head -1)"
     hook_victim="${hook_victim#./}"
 fi
 lib_victim="$(cd "$REPO_ROOT/core/guards/lib" && find . -maxdepth 1 -name '*.sh' -type f | LC_ALL=C sort | head -1)"
 lib_victim="${lib_victim#./}"
-skill_victim="$(cd "$REPO_ROOT/global/skills" && find . -type f ! -name '*.md' | LC_ALL=C sort | head -1)"
+skill_victim="$(cd "$CLAUDE/skills" && find . -type f ! -name '*.md' | LC_ALL=C sort | head -1)"
 skill_victim="${skill_victim#./}"
-ref_victim="$(cd "$REPO_ROOT/project/.claude/reference" && find . -type f | LC_ALL=C sort | head -1)"
+ref_victim="$(cd "$REPO_ROOT/core/rules/reference" && find . -type f | LC_ALL=C sort | head -1)"
 ref_victim="${ref_victim#./}"
 crlf_victim="$CLAUDE/CLAUDE.md"
 
@@ -279,10 +244,6 @@ echo "{{AGENT_LANGUAGE}}" >> "$PROJ/.claude/rules/core/communication.md"
 { printf '\357\273\277'; awk '{ printf "%s\r\n", $0 }' "$REPO_ROOT/global/CLAUDE.md"; } > "$crlf_victim.new"
 mv "$crlf_victim.new" "$crlf_victim"
 expected_findings=6
-if [ "$win" -eq 0 ]; then
-    echo "# drift" >> "$CLAUDE/scripts/memory/secret-check.sh"
-    expected_findings=7
-fi
 
 run_verify "$PROJ"
 expect "MISS: hooks/$hook_victim"
@@ -291,9 +252,6 @@ expect "DIFF: skills/$skill_victim"
 expect "MISS: project/.claude/reference/$ref_victim"
 expect "DIFF: project/.claude/rules/coding/essentials.md"
 expect "DIFF: project/.claude/rules/core/communication.md (unrendered placeholder)"
-if [ "$win" -eq 0 ]; then
-    expect "DIFF: scripts/memory/secret-check.sh"
-fi
 [ "$(findings | wc -l | tr -d ' ')" -eq "$expected_findings" ] \
     || fail "expected exactly $expected_findings findings"
 echo "drift detection: PASS"

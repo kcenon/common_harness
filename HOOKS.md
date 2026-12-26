@@ -2,8 +2,6 @@
 
 This document describes the Hook settings included in common_harness.
 
-> **Authoritative inventory**: the [Auto-Generated Hook Catalog](#auto-generated-hook-catalog) at the bottom of this document is the single source of truth for the list of hooks shipped under `adapters/claude/hooks/`. It is regenerated from the leading comment block of each hook script by `scripts/gen-hooks-md.sh` and verified in CI by `.github/workflows/validate-hooks-doc.yml`. The narrative sections that follow provide additional context for the most-used hooks but defer to that catalog for the canonical list.
-
 ## Overview
 
 Hooks are user-defined commands that automatically execute during specific Claude Code events.
@@ -12,7 +10,7 @@ Hooks are user-defined commands that automatically execute during specific Claud
 
 Since #964 common_harness registers hooks only for destructive, irreversible operations and for a few functional contracts. Style, workflow and policy rules are not hooks: they are instructions in `global/CLAUDE.md` and the shared `core/instructions/global.md.tmpl` it imports, or native controls: the tool contracts, `permissions.deny`, the Bash sandbox, the git hooks and the server-side workflows.
 
-The rules for a review loop between an orchestrator, a worker and a reviewer are of that kind. The [verification contract](adapters/claude/skills/harness/reference/verification-contract.md) is guidance, enforced by the templates of the `harness` skill: no hook reads its evidence ledger, counts its rounds or blocks a tool call because of it (#1057).
+The rules for a review loop between an orchestrator, a worker and a reviewer are of that kind. The [verification contract](global/skills/_internal/harness/reference/verification-contract.md) is guidance, enforced by the templates of the `harness` skill: no hook reads its evidence ledger, counts its rounds or blocks a tool call because of it (#1057).
 
 A guard decides by this rule:
 
@@ -212,6 +210,22 @@ A command with several asks gets the remedies only when each ask has one; otherw
 
 What the mode never changes: `permissions.deny`, every guard block, the sandbox, the secret-read rules, and an install that does not ask for the mode. No `PermissionRequest` hook approves anything ([docs/design/permission-event-hooks.md](docs/design/permission-event-hooks.md)). What it removes is a person's review of the commands in the table: see [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md#appendix-b--guard-ask-mode). A refusal is logged as `deny` and a deferred ask as `defer` in the decision log.
 
+##### Calls outside the Bash tool
+
+The table above is about Bash commands. Three other kinds of call stop a session for a confirmation in the default profile, and no `permissions.allow` rule removes the confirmation (#1122). What each does per mode, from the Claude Code documentation as read on 2026-12-06 (`hooks`, `permission-modes`, `tools-reference`, `sandboxing`); none of it was run for this table:
+
+| Call | `ask` and `resolve` | `auto` profile, in auto mode |
+|---|---|---|
+| A shell command started with the Monitor tool, such as an `until ...; do sleep 5; done` loop | Matched against the `Bash(...)` rules; the sandbox does not approve it automatically, so a loop that no rule matches prompts. The guard entries run on it, because a `PreToolUse` hook with a `Bash` matcher also runs on Monitor commands (Claude Code 2.1.314 or later). A guard `deny`, and the remedy of `resolve`, apply; a hook `allow` has no effect on a Monitor command. | classifier. An allow rule that names `Monitor` is set aside, and the entries give no decision as they do for Bash. |
+| A write to a protected path: `.claude/settings.json`, `.claude/hooks`, `.claude/skills` and the like (the prompt names a safety check) | Prompt. The safety check runs before the allow rules, so an `Edit(...)` allow rule does not approve it. | classifier |
+| A PowerShell tool command | Matched against the `PowerShell(...)` rules of the Windows profile. The guard entries do not run on it: both profiles register them with the matcher `Bash`, which does not cover the PowerShell tool. | classifier, through `classifyAllShell` alone |
+
+What still prompts under the `auto` profile:
+
+- A command that a `permissions.ask` rule matches. The Windows profile has 13 of them, for `gh api` writes in PowerShell; the POSIX profile has none.
+- A PowerShell command that Claude Code flags `could not fully check your permission rules`. No mode approves it automatically. The documentation does not list the commands that get the flag; a job started with `Start-Job` was reported to prompt on Windows (#1122), and whether the flag is the cause is not confirmed. Rewording the command is the way out: see `reference/command-construction`.
+- Any call after the classifier has blocked 3 calls in a row or 20 in the session: auto mode pauses and Claude Code prompts again.
+
 ### 3. Merge Gate Guard (PreToolUse)
 
 *Hard-blocks `gh pr merge` when any PR check is failing, pending, or cancelled — eliminates the rule drift that lets failing CI rationalizations slip through in long-running batch workflows.*
@@ -279,7 +293,7 @@ To turn them on after setting up `~/.claude/memory-shared` by hand, re-run the i
 | `memory-integrity-check` | SessionStart | Prints a short `[memory]` health summary from local metadata, with no network call |
 | `memory-access-logger` | PostToolUse `Read` (async) | Logs the path of each read under the shared memory tree. On POSIX, the `if` rule `Read(~/.claude/**/memor*/**)` starts it only for memory directories, including a project memory symlink (#996). |
 
-Cross-machine memory sync documentation was removed in #1135; see [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for why guard boundaries stay.
+See [docs/MEMORY_SYNC.md](docs/MEMORY_SYNC.md) for operations and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for why these stay.
 
 ### 5. Session-End Housekeeping (SessionEnd)
 
@@ -849,182 +863,3 @@ which clang-format
 
 - [Claude Code Hooks Official Documentation](https://code.claude.com/docs/en/hooks)
 - [Settings Official Documentation](https://code.claude.com/docs/en/settings)
-
-<!-- BEGIN AUTO-GENERATED HOOKS -->
-
-<!-- This section is regenerated by scripts/gen-hooks-md.sh.
-     Do not edit by hand — your changes will be overwritten.
-     To update: edit the leading comment block of the
-     relevant `adapters/claude/hooks/*.sh` script and re-run the
-     generator. -->
-
-## Auto-Generated Hook Catalog
-
-The catalog below is built from the leading comment block
-of each hook script under `adapters/claude/hooks/`. It is the
-authoritative listing — the hand-written sections elsewhere
-in this document provide narrative context but defer to
-this catalog for the canonical hook inventory.
-
-### Index
-
-| Hook | Hook Type | PowerShell |
-|---|---|---|
-| [`bash-guard-dispatcher.sh`](#bash-guard-dispatcher) | PreToolUse (Bash) | dispatcher stage |
-| [`dangerous-command-guard.sh`](#dangerous-command-guard) | PreToolUse (Bash) | yes |
-| [`edit-guard-dispatcher.sh`](#edit-guard-dispatcher) | PreToolUse (Edit|Write) | dispatcher twin |
-| [`memory-access-logger.sh`](#memory-access-logger) | PostToolUse (Read) | yes |
-| [`memory-integrity-check.sh`](#memory-integrity-check) | SessionStart (sync) | yes |
-| [`memory-write-guard.sh`](#memory-write-guard) | PreToolUse (Edit|Write) | yes |
-| [`merge-gate-guard.sh`](#merge-gate-guard) | PreToolUse (Bash) | yes |
-| [`prune-permission-rules.sh`](#prune-permission-rules) | SessionEnd | yes |
-
-_Total: 6 bash hooks, 6 with PowerShell counterparts._
-
-_Dispatcher scripts, not counted as hooks: 2._
-
-### Hook Details
-
-### bash-guard-dispatcher
-
-_File:_ `bash-guard-dispatcher.sh`
-
-_Anchor:_ `#bash-guard-dispatcher`
-
-Decides in the hook's own bash process whether a Bash call needs the guards, as the first stage of the Windows Bash dispatcher.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Bash) |
-| Trigger / Matcher | Bash |
-| Exit codes | 0 (always - the decision travels in the JSON payload) |
-| Response format | hookSpecificOutput with hookEventName |
-| Fail policy | anything this stage cannot read as a Bash payload goes to bash-guard-dispatcher.ps1, which fails closed |
-| PowerShell counterpart | none: `bash-guard-dispatcher.ps1` is the next stage of the same dispatcher |
-| Source | `adapters/claude/hooks/bash-guard-dispatcher.sh` |
-
-### dangerous-command-guard
-
-_File:_ `dangerous-command-guard.sh`
-
-_Anchor:_ `#dangerous-command-guard`
-
-Denies irreversible shell operations and asks before destructive local ones.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Bash) |
-| Trigger / Matcher | Bash |
-| Exit codes | 0 (always — decision is in JSON) |
-| Response format | hookSpecificOutput with hookEventName |
-| PowerShell counterpart | present (`dangerous-command-guard.ps1`) |
-| Source | `adapters/claude/hooks/dangerous-command-guard.sh` |
-| Core guard | `core/guards/dangerous-command-guard.sh` |
-
-### edit-guard-dispatcher
-
-_File:_ `edit-guard-dispatcher.sh`
-
-_Anchor:_ `#edit-guard-dispatcher`
-
-Runs the guards of the Edit|Write routing table on POSIX, as the twin of edit-guard-dispatcher.ps1.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Edit|Write) |
-| Trigger / Matcher | Edit|Write |
-| Exit codes | 0 (always - the decision travels in the JSON payload) |
-| Response format | hookSpecificOutput with hookEventName |
-| Fail policy | fail-open with a diagnostic, as memory-write-guard (#521) |
-| PowerShell counterpart | twin: `edit-guard-dispatcher.ps1` is the same dispatcher for Windows |
-| Source | `adapters/claude/hooks/edit-guard-dispatcher.sh` |
-
-### memory-access-logger
-
-_File:_ `memory-access-logger.sh`
-
-_Anchor:_ `#memory-access-logger`
-
-Logs Claude Code Read tool calls targeting memory files (path only).
-
-| Field | Value |
-|---|---|
-| Hook Type | PostToolUse (Read) |
-| Trigger / Matcher | Read |
-| Exit codes | 0 (always — this is a passive logger; failure must NOT affect tool flow) |
-| Response format | empty stdout (PostToolUse cannot influence the past tool call) |
-| PowerShell counterpart | present (`memory-access-logger.ps1`) |
-| Source | `adapters/claude/hooks/memory-access-logger.sh` |
-
-### memory-integrity-check
-
-_File:_ `memory-integrity-check.sh`
-
-_Anchor:_ `#memory-integrity-check`
-
-Prints a brief memory health summary at SessionStart. Reads ~/.claude/memory-shared/ metadata only -- no network, no validators.
-
-| Field | Value |
-|---|---|
-| Hook Type | SessionStart (sync) |
-| Trigger / Matcher | sync |
-| Exit codes | 0 always (SessionStart must never block the session) |
-| Response format | — |
-| PowerShell counterpart | present (`memory-integrity-check.ps1`) |
-| Source | `adapters/claude/hooks/memory-integrity-check.sh` |
-
-### memory-write-guard
-
-_File:_ `memory-write-guard.sh`
-
-_Anchor:_ `#memory-write-guard`
-
-Validates Claude Code Edit/Write tool calls targeting memory files BEFORE disk write.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Edit|Write) |
-| Trigger / Matcher | Edit|Write |
-| Exit codes | 0 (always — decision is encoded in JSON response) |
-| Response format | hookSpecificOutput with hookEventName "PreToolUse" |
-| PowerShell counterpart | present (`memory-write-guard.ps1`) |
-| Source | `adapters/claude/hooks/memory-write-guard.sh` |
-
-### merge-gate-guard
-
-_File:_ `merge-gate-guard.sh`
-
-_Anchor:_ `#merge-gate-guard`
-
-Blocks gh pr merge commands when any PR check is not passing.
-
-| Field | Value |
-|---|---|
-| Hook Type | PreToolUse (Bash) |
-| Trigger / Matcher | Bash |
-| Exit codes | 0 (always — decision is in JSON) |
-| Response format | hookSpecificOutput with hookEventName |
-| Fail policy | FAIL-OPEN on gh CLI errors. If gh is missing, unauthenticated, |
-| PowerShell counterpart | present (`merge-gate-guard.ps1`) |
-| Source | `adapters/claude/hooks/merge-gate-guard.sh` |
-| Core guard | `core/guards/merge-gate-guard.sh` |
-
-### prune-permission-rules
-
-_File:_ `prune-permission-rules.sh`
-
-_Anchor:_ `#prune-permission-rules`
-
-Prunes permissions.allow entries that can never match again from the project-scope settings.local.json
-
-| Field | Value |
-|---|---|
-| Hook Type | SessionEnd |
-| Trigger / Matcher | — |
-| Exit codes | 0=always (fail-open; teardown is never blocked) |
-| Response format | none (lifecycle event, no JSON output needed) |
-| Fail policy | fail-open - any parse, classification, or IO error leaves the file byte-identical |
-| PowerShell counterpart | present (`prune-permission-rules.ps1`) |
-| Source | `adapters/claude/hooks/prune-permission-rules.sh` |
-
-<!-- END AUTO-GENERATED HOOKS -->

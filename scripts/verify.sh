@@ -194,12 +194,17 @@ validate_import_syntax() {
 if [ -z "$VERIFY_TOOLS" ]; then
     [ ! -f "$HOME/.claude/.install-manifest.json" ] || VERIFY_TOOLS="claude"
     [ ! -f "${CODEX_HOME:-$HOME/.codex}/.install-manifest.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}codex"
+    [ ! -f "${GEMINI_HOME:-$HOME/.gemini}/.install-manifest.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}gemini"
 fi
 VERIFY_TOOLS="$(normalize_install_tools "${VERIFY_TOOLS:-claude}")" || exit 2
-info "Tools: $VERIFY_TOOLS (choose with --tools claude,codex)"
+info "Tools: $VERIFY_TOOLS (choose with --tools claude,codex,gemini)"
 if install_tools_has "$VERIFY_TOOLS" codex; then
     # shellcheck disable=SC1091
     . "$BACKUP_DIR/scripts/lib/codex-target.sh"
+fi
+if install_tools_has "$VERIFY_TOOLS" gemini; then
+    # shellcheck disable=SC1091
+    . "$BACKUP_DIR/scripts/lib/gemini-target.sh"
 fi
 
 SYNC_TOTAL=0
@@ -318,6 +323,7 @@ verify_shared_tree() {
     # The global shared skills, which Codex reads there (#1080).
     # shellcheck disable=SC1091
     . "$BACKUP_DIR/scripts/lib/shared-skills.sh"
+    . "$BACKUP_DIR/scripts/lib/shared-rules.sh"
     for skill in $(shared_skill_names "$BACKUP_DIR" global); do
         check_sync_tree "$BACKUP_DIR/core/skills/$skill" "$HOME/.agents/skills/$skill" "~/.agents/skills/$skill" all "*"
     done
@@ -331,7 +337,7 @@ tool_summary_line() {
     echo "  $1: $(($2 + $3 + $4)) checks, in sync: $2, different: $3, missing: $4"
 }
 
-# Without claude: the shared tree and the Codex adapter, with their own
+# Without claude: the shared tree and each selected adapter, with their own
 # summary; the checks of the repository and of ~/.claude do not run.
 if ! install_tools_has "$VERIFY_TOOLS" claude; then
     echo ""
@@ -340,21 +346,39 @@ if ! install_tools_has "$VERIFY_TOOLS" claude; then
     echo "======================================================"
     echo ""
     verify_shared_tree any
-    echo ""
-    echo "======================================================"
-    info "Codex CLI target (source vs $(codex_target_home))"
-    echo "======================================================"
-    echo ""
-    verify_codex_target "$BACKUP_DIR"
+    _non_claude_fail=$((SHARED_DIFF + SHARED_MISS))
+    if install_tools_has "$VERIFY_TOOLS" codex; then
+        echo ""
+        echo "======================================================"
+        info "Codex CLI target (source vs $(codex_target_home))"
+        echo "======================================================"
+        echo ""
+        verify_codex_target "$BACKUP_DIR"
+        _non_claude_fail=$((_non_claude_fail + CODEX_VERIFY_DIFF + CODEX_VERIFY_MISS))
+    fi
+    if install_tools_has "$VERIFY_TOOLS" gemini; then
+        echo ""
+        echo "======================================================"
+        info "Gemini CLI target (source vs $(gemini_target_home))"
+        echo "======================================================"
+        echo ""
+        verify_gemini_target "$BACKUP_DIR"
+        _non_claude_fail=$((_non_claude_fail + GEMINI_VERIFY_DIFF + GEMINI_VERIFY_MISS))
+    fi
     echo ""
     tool_summary_line "Shared tree (~/.agents)" "$SHARED_OK" "$SHARED_DIFF" "$SHARED_MISS"
-    tool_summary_line "Codex CLI ($(codex_target_home))" "$CODEX_VERIFY_OK" "$CODEX_VERIFY_DIFF" "$CODEX_VERIFY_MISS"
-    if [ $((SHARED_DIFF + SHARED_MISS + CODEX_VERIFY_DIFF + CODEX_VERIFY_MISS)) -gt 0 ]; then
+    if install_tools_has "$VERIFY_TOOLS" codex; then
+        tool_summary_line "Codex CLI ($(codex_target_home))" "$CODEX_VERIFY_OK" "$CODEX_VERIFY_DIFF" "$CODEX_VERIFY_MISS"
+    fi
+    if install_tools_has "$VERIFY_TOOLS" gemini; then
+        tool_summary_line "Gemini CLI ($(gemini_target_home))" "$GEMINI_VERIFY_OK" "$GEMINI_VERIFY_DIFF" "$GEMINI_VERIFY_MISS"
+    fi
+    if [ "$_non_claude_fail" -gt 0 ]; then
         echo ""
-        warning "The installed files differ from the source. Reinstall them: ./scripts/install.sh --tools codex"
+        warning "The installed files differ from the source. Reinstall them: ./scripts/install.sh --tools $VERIFY_TOOLS"
         exit 1
     fi
-    success "The shared tree and the Codex target match the source."
+    success "The shared tree and selected target(s) ($VERIFY_TOOLS) match the source."
     exit 0
 fi
 
@@ -414,8 +438,8 @@ echo ""
 
 check_file "$BACKUP_DIR/project/CLAUDE.md" "프로젝트 CLAUDE.md"
 check_dir "$BACKUP_DIR/project/.claude" ".claude 디렉토리"
-check_dir "$BACKUP_DIR/project/.claude/rules" ".claude/rules 디렉토리"
-check_dir "$BACKUP_DIR/project/.claude/reference" ".claude/reference 디렉토리"
+check_dir "$BACKUP_DIR/core/rules" ".claude/rules 디렉토리"
+check_dir "$BACKUP_DIR/core/rules/reference" ".claude/reference 디렉토리"
 check_file "$BACKUP_DIR/project/.claude/settings.json" "프로젝트 settings.json (권한 설정)"
 
 # 프로젝트 settings.json JSON 유효성 검사
@@ -437,11 +461,11 @@ info "Skills 디렉토리 검증"
 echo "======================================================"
 echo ""
 
-check_dir "$BACKUP_DIR/project/.claude/skills" "skills 디렉토리"
+check_dir "$BACKUP_DIR/core/skills" "skills 디렉토리"
 
 # 각 Skill의 SKILL.md 파일 존재 확인
-if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
-    for skill_dir in "$BACKUP_DIR/project/.claude/skills"/*/; do
+if [ -d "$BACKUP_DIR/core/skills" ]; then
+    for skill_dir in "$BACKUP_DIR/core/skills"/*/; do
         if [ -d "$skill_dir" ]; then
             skill_name=$(basename "$skill_dir")
             TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
@@ -456,13 +480,13 @@ if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
     done
 fi
 
-if [ -d "$BACKUP_DIR/project/.claude/rules" ]; then
-    check_dir "$BACKUP_DIR/project/.claude/rules/coding" "rules/coding"
-    check_dir "$BACKUP_DIR/project/.claude/rules/operations" "rules/operations"
-    check_dir "$BACKUP_DIR/project/.claude/rules/project-management" "rules/project-management"
-    check_dir "$BACKUP_DIR/project/.claude/rules/workflow" "rules/workflow"
-    check_dir "$BACKUP_DIR/project/.claude/rules/api" "rules/api"
-    check_dir "$BACKUP_DIR/project/.claude/rules/core" "rules/core"
+if [ -d "$BACKUP_DIR/core/rules" ]; then
+    check_dir "$BACKUP_DIR/core/rules/coding" "rules/coding"
+    check_dir "$BACKUP_DIR/core/rules/operations" "rules/operations"
+    check_dir "$BACKUP_DIR/core/rules/project-management" "rules/project-management"
+    check_dir "$BACKUP_DIR/core/rules/workflow" "rules/workflow"
+    check_dir "$BACKUP_DIR/core/rules/api" "rules/api"
+    check_dir "$BACKUP_DIR/adapters/claude/rules/core" "rules/core"
 fi
 
 # 스크립트 검증
@@ -536,8 +560,8 @@ for check_file in "${IMPORT_CHECK_FILES[@]}"; do
 done
 
 # SKILL.md 파일들의 import 문법 검증
-if [ -d "$BACKUP_DIR/project/.claude/skills" ]; then
-    for skill_file in "$BACKUP_DIR/project/.claude/skills"/*/SKILL.md; do
+if [ -d "$BACKUP_DIR/core/skills" ]; then
+    for skill_file in "$BACKUP_DIR/core/skills"/*/SKILL.md; do
         if [ -f "$skill_file" ]; then
             skill_name=$(basename "$(dirname "$skill_file")")
             TOTAL_CHECKS=$((TOTAL_CHECKS + 1))
@@ -626,12 +650,11 @@ check_sync_settings() {
     elif ! build_error="$(cp "$src" "$expected" 2>&1)"; then
         [ -n "$build_error" ] || build_error="cannot copy the profile"
     elif build_error="$( ( . "$BACKUP_DIR/scripts/install-manifest.sh" \
-            && drop_memory_hooks_unless_synced "$expected" > /dev/null \
             && apply_guard_ask_mode "$expected" "$(guard_ask_mode_of_settings "$dst")" ) 2>&1 )"; then
         build_error=""
         src="$expected"
     elif [ -z "$build_error" ]; then
-        build_error="drop_memory_hooks_unless_synced failed"
+        build_error="apply_guard_ask_mode failed"
     fi
     if [ -n "$build_error" ]; then
         [ -z "$expected" ] || rm -f "$expected"
@@ -772,7 +795,10 @@ fi
 # JSON (#944).
 echo ""
 info "글로벌 스킬 동기화:"
-check_sync_tree "$BACKUP_DIR/global/skills" "$GLOBAL_DST/skills" "skills" all "*"
+_verify_gskills_tmp="$(mktemp -d "${TMPDIR:-/tmp}/verify-gskills.XXXXXX")"
+stage_claude_skills "$BACKUP_DIR" global "$_verify_gskills_tmp"
+check_sync_tree "$_verify_gskills_tmp" "$GLOBAL_DST/skills" "skills" all "*"
+rm -rf "$_verify_gskills_tmp"
 
 # Global hooks: the same file lists the installers deploy (install.sh
 # deploy_install_hooks, install.ps1 Deploy-InstallHooks). Before #944 only the
@@ -793,25 +819,11 @@ else
     check_sync_tree "$BACKUP_DIR/core/guards" "$GLOBAL_DST/hooks/guards" "hooks/guards" top "*.sh"
     check_sync_tree "$BACKUP_DIR/core/guards/lib" "$GLOBAL_DST/hooks/lib" "hooks/lib" top "*.sh"
 fi
-for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+for lib in validate-commit-message.sh validate-language.sh; do
     if [ -f "$BACKUP_DIR/hooks/lib/$lib" ]; then
         check_sync "$BACKUP_DIR/hooks/lib/$lib" "$GLOBAL_DST/hooks/lib/$lib" "hooks/lib/$lib"
     fi
 done
-
-# Memory sync scripts and validators, deployed from scripts/ by install.sh and
-# bootstrap.sh (#958). Memory sync is Unix-only (#795): install.ps1 does not
-# deploy them, so a Windows tree skips the section.
-if [ "$windows_tree" -eq 0 ]; then
-    echo ""
-    info "메모리 동기화 스크립트 동기화:"
-    for f in memory-sync.sh memory-status.sh memory-notify.sh; do
-        if [ -f "$BACKUP_DIR/scripts/$f" ]; then
-            check_sync "$BACKUP_DIR/scripts/$f" "$GLOBAL_DST/scripts/$f" "scripts/$f"
-        fi
-    done
-    check_sync_tree "$BACKUP_DIR/scripts/memory" "$GLOBAL_DST/scripts/memory" "scripts/memory" top "*.sh"
-fi
 
 # Installed project, compared with project/ the way the installers deploy it.
 # A directory is detected only through its install manifest, so running verify
@@ -841,7 +853,16 @@ else
     for skill in $(shared_skill_names "$BACKUP_DIR" project); do
         check_sync_tree "$BACKUP_DIR/core/skills/$skill" "$PROJECT_DIR/.agents/skills/$skill" "project/.agents/skills/$skill" all "*"
     done
-    for d in rules reference skills commands agents; do
+    check_sync_tree "$BACKUP_DIR/core/rules/reference" "$PROJECT_DIR/.claude/reference" "project/.claude/reference" all "*"
+    _verify_prules_tmp="$(mktemp -d "${TMPDIR:-/tmp}/verify-prules.XXXXXX")"
+    stage_claude_rules "$BACKUP_DIR" "$_verify_prules_tmp"
+    check_sync_tree "$_verify_prules_tmp" "$PROJECT_DIR/.claude/rules" "project/.claude/rules" all "*"
+    rm -rf "$_verify_prules_tmp"
+    _verify_pskills_tmp="$(mktemp -d "${TMPDIR:-/tmp}/verify-pskills.XXXXXX")"
+    stage_claude_skills "$BACKUP_DIR" project "$_verify_pskills_tmp"
+    check_sync_tree "$_verify_pskills_tmp" "$PROJECT_DIR/.claude/skills" "project/.claude/skills" all "*"
+    rm -rf "$_verify_pskills_tmp"
+    for d in commands agents; do
         check_sync_tree "$BACKUP_DIR/project/.claude/$d" "$PROJECT_DIR/.claude/$d" "project/.claude/$d" all "*"
     done
 fi
@@ -862,12 +883,26 @@ if install_tools_has "$VERIFY_TOOLS" codex; then
     SYNC_MISS=$((SYNC_MISS + CODEX_VERIFY_MISS))
 fi
 
+# The Gemini CLI target, when the tool selection names it (#1124).
+if install_tools_has "$VERIFY_TOOLS" gemini; then
+    echo ""
+    info "Gemini CLI target 동기화:"
+    verify_gemini_target "$BACKUP_DIR"
+    SYNC_TOTAL=$((SYNC_TOTAL + GEMINI_VERIFY_OK + GEMINI_VERIFY_DIFF + GEMINI_VERIFY_MISS))
+    SYNC_OK=$((SYNC_OK + GEMINI_VERIFY_OK))
+    SYNC_DIFF=$((SYNC_DIFF + GEMINI_VERIFY_DIFF))
+    SYNC_MISS=$((SYNC_MISS + GEMINI_VERIFY_MISS))
+fi
+
 # Sync summary, then the same per tool (#1083).
 echo ""
 tool_summary_line "Shared tree (~/.agents)" "$SHARED_OK" "$SHARED_DIFF" "$SHARED_MISS"
 tool_summary_line "Claude Code (~/.claude)" "$CLAUDE_OK" "$CLAUDE_DIFF" "$CLAUDE_MISS"
 if install_tools_has "$VERIFY_TOOLS" codex; then
     tool_summary_line "Codex CLI ($(codex_target_home))" "$CODEX_VERIFY_OK" "$CODEX_VERIFY_DIFF" "$CODEX_VERIFY_MISS"
+fi
+if install_tools_has "$VERIFY_TOOLS" gemini; then
+    tool_summary_line "Gemini CLI ($(gemini_target_home))" "$GEMINI_VERIFY_OK" "$GEMINI_VERIFY_DIFF" "$GEMINI_VERIFY_MISS"
 fi
 echo "  ─────────────────────────────────────────"
 echo "  동기화 검사:   ${SYNC_TOTAL}개"

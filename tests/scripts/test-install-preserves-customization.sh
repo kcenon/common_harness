@@ -232,7 +232,7 @@ if command -v jq > /dev/null 2>&1; then
     for lib in tokenize-shell.sh timeout-wrapper.sh; do
         printf '%s\n' '#!/bin/sh' 'return 0 2>/dev/null || exit 0' > "$INSTALL_FIXTURE/core/guards/lib/$lib"
     done
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         printf '%s\n' '#!/bin/sh' 'return 0 2>/dev/null || exit 0' > "$INSTALL_FIXTURE/hooks/lib/$lib"
     done
 

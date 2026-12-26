@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-# Test suite for global/skills/_internal/issue-work/scripts/agents.ps1
+# Test suite for core/skills/issue-work/scripts/agents.ps1
 # Run: pwsh -NoProfile -File tests/issue-work/test-agents.ps1
 #
 # PowerShell parity suite for tests/issue-work/test-agents.sh. Drives the
@@ -33,7 +33,7 @@
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Agents = Join-Path $RootDir 'global/skills/_internal/issue-work/scripts/agents.ps1'
+$Agents = Join-Path $RootDir 'core/skills/issue-work/scripts/agents.ps1'
 
 $Pass = 0
 $Fail = 0

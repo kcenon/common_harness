@@ -80,7 +80,7 @@ SH
 return 0 2>/dev/null || exit 0
 SH
     done
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         cat > "$fixture/hooks/lib/$lib" <<'SH'
 #!/bin/sh
 return 0 2>/dev/null || exit 0
@@ -130,7 +130,7 @@ assert_true "top-level hook deployed executable" \
 assert_true "hook lib deployed executable" \
     "[ -x '$success_home/.claude/hooks/lib/tokenize-shell.sh' ]"
 assert_true "shared validator lib deployed executable" \
-    "[ -x '$success_home/.claude/hooks/lib/validate-traceability.sh' ]"
+    "[ -x '$success_home/.claude/hooks/lib/validate-language.sh' ]"
 if command -v jq >/dev/null 2>&1; then
     assert_true "staged settings receive agent language update" \
         "[ \"\$(jq -r '.language' '$success_home/.claude/settings.json')\" = 'english' ]"

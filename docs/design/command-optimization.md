@@ -432,7 +432,8 @@ This optimization is production-ready and automatically applied to all Claude Co
 
 ## References
 
-- [.claudeignore Migration](../claudeignore-migration.md)
+- [Conditional Loading Rules v1.2.0](project/.claude/rules/conditional-loading.md)
+- [.claudeignore v1.2.0](project/.claudeignore)
 - [Token Optimization Guide](../TOKEN_OPTIMIZATION.md)
 
 ---

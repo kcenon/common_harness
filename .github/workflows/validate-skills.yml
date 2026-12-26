@@ -4,9 +4,6 @@ on:
   pull_request:
     branches: [main, develop]
     paths:
-      - 'project/.claude/skills/**'
-      - 'project/.claude/rules/workflow/**'
-      - 'project/.claude/rules/**'
       - 'plugin/skills/**'
       - 'plugin-lite/skills/**'
       - 'global/skills/**'
@@ -29,8 +26,6 @@ on:
       - 'scripts/sync_references.ps1'
       - 'reference-map.yml'
       - 'skill-drift-contract.yml'
-      - 'scripts/validate-doc-index.sh'
-      - 'scripts/refresh-doc-index.sh'
       - 'scripts/check_agents.sh'
       - 'scripts/check_agents.ps1'
       - 'tests/scripts/test-check-agents.sh'
@@ -45,11 +40,11 @@ on:
       - 'core/agents/**'
       - 'adapters/claude/agents/**'
       - 'adapters/codex/agents/**'
+      - 'adapters/gemini/agents/**'
       - 'tools/gen_agents.py'
       - 'tests/scripts/test_gen_agents.py'
       - 'core/rules/**'
       - 'adapters/claude/rules/**'
-      - 'project/.claude/reference/**'
       - 'core/instructions/**'
       - 'project/AGENTS.md'
       - 'tools/gen_rules.py'
@@ -66,20 +61,20 @@ on:
       - 'tests/scripts/test-migrate-halt-conditions.sh'
       - 'tests/scripts/test-strict-lenient-dispatch.sh'
       - 'tests/scripts/test-workspace-prefix.sh'
-      - 'scripts/fleet_orchestrator/**'
-      - 'tests/fleet_orchestrator/**'
       - 'scripts/token-audit/**'
       - 'tests/scripts/test_token_audit.py'
+      - 'scripts/validate-rule-frontmatter.sh'
+      - 'scripts/check-context-budget.py'
+      - 'tests/scripts/test_context_budget.py'
+      - 'scripts/readme_lint.py'
+      - 'tests/scripts/test_readme_lint.py'
+      - 'VERSION_MAP.yml'
       - 'docs/design/**'
       - 'docs/tier2-benchmark-results.md'
-      - 'docs/batch-drift-regression.md'
       - 'scripts/validate-adr-headers.sh'
-      - 'scripts/extract-doc-description.sh'
       - 'scripts/diff-readme.sh'
-      - 'tests/doc-index/**'
       - 'tests/issue-work/**'
       - 'tests/scripts/test-diff-readme.sh'
-      - 'docs/.index/*.yaml'
       - 'VERSION_MAP.yml'
       - 'scripts/check_versions.sh'
       - 'scripts/check_versions.ps1'
@@ -270,17 +265,6 @@ jobs:
       - name: Run issue-work pre-PR readiness gate tests (PowerShell)
         run: pwsh -NoProfile -File tests/issue-work/test-pre-pr-gate.ps1
 
-      - name: Install pytest for fleet_orchestrator tests
-        # pytest is already a transitive dep of jsonschema in some envs; pin
-        # explicitly so the runner does not silently fall back to unittest.
-        run: pip install pytest
-
-      - name: Run fleet_orchestrator pytest (#622)
-        # Pins the topk_scorer routing behavior the fleet-orchestrator skill
-        # depends on. Silent breakage here means consumers route work to the
-        # wrong agent type.
-        run: python -m pytest tests/fleet_orchestrator/ -q
-
       - name: Run token-audit tests (#999)
         # Pins how transcript usage is counted: once per request, without
         # rawContent or image blocks, and with no transcript text printed.
@@ -297,26 +281,33 @@ jobs:
         run: bash tests/scripts/test-diff-readme.sh
 
       - name: Verify ADR frontmatter on docs/design (#624)
-        # docs/design/*.md (plus tier2-benchmark-results.md and
-        # batch-drift-regression.md) must carry the five-field ADR
-        # frontmatter so readers can tell at a glance whether a design
-        # document is still load-bearing.
+        # docs/design/*.md (plus tier2-benchmark-results.md) must carry the
+        # five-field ADR frontmatter so readers can tell at a glance whether
+        # a design document is still load-bearing.
         run: bash scripts/validate-adr-headers.sh
 
-      - name: Run doc-index description extractor tests (#625)
-        # Pin extract-doc-description.sh behavior. The pre-#625
-        # heuristic took the first non-empty line, producing literal
-        # '<p align="center">' descriptions for HTML-headed READMEs.
-        run: bash tests/doc-index/test-extract-doc-description.sh
+      - name: Validate rule frontmatter (#880)
+        # Consolidated from validate-rule-frontmatter.yml (#1132).
+        run: |
+          bash scripts/validate-rule-frontmatter.sh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf -- '---\nalwaysApply: false\n---\nbody\n'                     > "$tmp/no-paths.md"
+          printf -- '# no frontmatter\n'                                       > "$tmp/no-frontmatter.md"
+          printf -- '---\npaths:\n  - "**/*"\nalwaysApply: false\n---\nbody\n' > "$tmp/catch-all.md"
+          printf -- '---\ndescription: x\nglobs:\n  - "a/**"\n---\nbody\n'     > "$tmp/wrong-key.md"
+          if bash scripts/validate-rule-frontmatter.sh "$tmp"/*.md; then
+            echo "Guard passed seeded violations" >&2
+            exit 1
+          fi
 
-      - name: Run doc-index manifest validator tests
-        run: bash tests/doc-index/test-validate-doc-index.sh
+      - name: Lint README and test README lint (#931)
+        # Consolidated from doc-audit.yml (#1132).
+        run: |
+          python3 tests/scripts/test_readme_lint.py
+          python3 scripts/readme_lint.py README.md README.ko.md
 
-      - name: Run doc-index manifest refresh tests
-        # Pins what refresh-doc-index.sh may change: the size and sections
-        # of entries whose document changed, and nothing when an indexed
-        # heading is gone.
-        run: bash tests/doc-index/test-refresh-doc-index.sh
-
-      - name: Validate generated doc index manifest
-        run: bash scripts/validate-doc-index.sh
+      - name: Enforce always-loaded context token budget (#1132)
+        run: |
+          python3 tests/scripts/test_context_budget.py
+          python3 scripts/check-context-budget.py
