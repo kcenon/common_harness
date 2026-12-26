@@ -344,10 +344,10 @@ echo ""
 
 # Skills 디렉토리 위치
 SKILL_DIRS=(
-    "$BACKUP_DIR/project/.claude/skills"
+    "$BACKUP_DIR/core/skills"
+    "$BACKUP_DIR/adapters/claude/skills"
     "$BACKUP_DIR/plugin/skills"
     "$BACKUP_DIR/plugin-lite/skills"
-    "$BACKUP_DIR/global/skills"
 )
 
 SKILL_FILES=()

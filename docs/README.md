@@ -10,6 +10,7 @@ Central navigation index for active documentation under `docs/`. Superseded snap
 - [Repository Structure](guides/STRUCTURE.md) ([한국어](guides/STRUCTURE.ko.md)) -- Tool-neutral source and generated adapter layout
 - [Use Cases & FAQ](guides/USE_CASES.md) ([한국어](guides/USE_CASES.ko.md)) -- Common workflows and team scenarios
 - [Codex CLI Guide](guides/CODEX.md) -- Shared skills, instructions, and hook coverage on Codex
+- [Gemini CLI Guide](guides/GEMINI.md) -- BeforeTool guards, subagents, and settings preservation on Gemini CLI
 
 ## Security, Policy & Contracts
 
@@ -19,18 +20,6 @@ Central navigation index for active documentation under `docs/`. Superseded snap
 - [Claude Docker Contract](CLAUDE_DOCKER_CONTRACT.md) -- Container integration boundary contract
 - [Branching Strategy](branching-strategy.md) -- `main`, `develop`, and PR/release workflow
 - [Content Language Policy](content-language-policy.md) -- Profile presets (`english`, `exclusive_bilingual`, etc.)
-- [Memory Sync](MEMORY_SYNC.md) -- Cross-host memory sync protocol and operations
-- [Memory Migration](MEMORY_MIGRATION.md) -- Memory sync migration steps
-- [Memory Stabilization Checklist](MEMORY_STABILIZATION_CHECKLIST.md) -- Stabilization rollout checklist
-- [Memory Trust Baseline](MEMORY_TRUST_BASELINE.md) -- Trust baseline definitions
-- [Memory Trust Model](MEMORY_TRUST_MODEL.md) -- Threat/trust guarantees for synced memory
-- [Memory Validation Spec](MEMORY_VALIDATION_SPEC.md) -- Schema and validation rules for memory records
-- [SSH Commit Signing](SSH_COMMIT_SIGNING.md) -- SSH commit signing setup and verification
-- [Distributed Batch Dispatch](distributed-batch-dispatch.md) -- Batch execution and dispatch architecture
-- [Fleet Orchestrator](fleet-orchestrator.md) -- Multi-repo fleet coordination guide
-- [Batch Drift Regression](batch-drift-regression.md) -- Benchmark evidence and drift checks
-- [Official Spec Re-Review (2026-05-29)](official-spec-rereview-2026-05-29.md) -- Re-validation against current official Claude Code spec
-- [Deep Audit (2026-05-29)](deep-audit-2026-05-29.md) -- Multi-agent adversarial audit and reconciliation log
 - [README Policy](contributing/README_POLICY.md) -- Root landing-page structure and `readme_lint.py` rules
 - [Hooks Ownership](hooks-ownership.md) -- Hook registration, lifecycle, and ownership boundaries
 - [Skill Drift Contract](SKILL_DRIFT_CONTRACT.md) -- Mirror and skill drift invariants
@@ -51,7 +40,8 @@ Central navigation index for active documentation under `docs/`. Superseded snap
 
 ## Design Notes (`docs/design/`)
 
-- [Tool-Neutral Layout](design/tool-neutral-layout.md) -- Canonical shared sources vs Claude/Codex adapters
+- [Tool-Neutral Layout](design/tool-neutral-layout.md) -- Canonical shared sources vs Claude/Codex/Gemini adapters
+- [Antigravity CLI Adapter](design/antigravity-adapter.md) -- Design and verification notes for the Antigravity CLI adapter
 - [Permission Event Hooks](design/permission-event-hooks.md) -- Native vs custom guard boundary design
 - [Monitors Migration](design/monitors-migration.md) -- Migration away from deprecated monitors
 - [Command Optimization](design/command-optimization.md) -- Early command loading optimization design

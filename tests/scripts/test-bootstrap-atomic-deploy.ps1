@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
     Regression test for bootstrap.ps1 settings/hooks atomic deployment (#798).
@@ -65,7 +65,7 @@ function New-Fixture {
     foreach ($name in @('tokenize-shell.sh', 'timeout-wrapper.sh')) {
         Set-Content -LiteralPath (Join-Path $guardsLib $name) -Value "#!/bin/sh`nreturn 0 2>/dev/null || exit 0`n" -NoNewline
     }
-    foreach ($name in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+    foreach ($name in @('validate-commit-message.sh', 'validate-language.sh')) {
         Set-Content -LiteralPath (Join-Path $sharedLib $name) -Value "#!/bin/sh`nreturn 0 2>/dev/null || exit 0`n" -NoNewline
     }
     Set-Content -LiteralPath (Join-Path $globalScripts 'statusline-command.ps1') -Value 'Write-Output "statusline"' -NoNewline

@@ -68,7 +68,7 @@ TEMPLATES=(
     "core/instructions/project.md.tmpl|core/instructions/project.md|content"
     "core/instructions/project.md.tmpl|project/AGENTS.md|content"
     "global/conversation-language.md.tmpl|-|agent"
-    "project/.claude/rules/core/communication.md.tmpl|project/.claude/rules/core/communication.md|content agent agentlang"
+    "adapters/claude/rules/core/communication.md.tmpl|adapters/claude/rules/core/communication.md|content agent agentlang"
 )
 
 # Presets: name | CONTENT_LANGUAGE | AGENT_DISPLAY_LANG | AGENT_LANGUAGE
@@ -201,9 +201,9 @@ done
 #    project rules tree (the bootstrap bulk-render path).
 # ---------------------------------------------------------------------------
 echo "[render_policy_tmpls_in_dir]"
-rules_src="$REPO_ROOT/project/.claude/rules"
+rules_src="$REPO_ROOT/adapters/claude/rules"
 if [ ! -d "$rules_src" ]; then
-    fail "rules source dir missing: project/.claude/rules"
+    fail "rules source dir missing: adapters/claude/rules"
 else
     work="$(mktemp -d)"
     cp -r "$rules_src" "$work/rules"

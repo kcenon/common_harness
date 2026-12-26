@@ -24,14 +24,19 @@
 #                     (INSTALL_TYPE, AGENT_LANGUAGE, CONTENT_LANGUAGE, ...)
 #                     reach it as well.
 #
-# What is removed, for each target that is cleaned (every target found
-# installed, plus the ones the install selects; the shared tree always):
+# What is removed, for each target that is cleaned (every target whose install
+# manifest exists, plus the ones the install selects; the shared tree always):
 #   - every file its install manifest tracks, edited or not, and the manifest;
-#   - every file at a path the installer writes (the path set below), tracked
-#     or not;
+#   - when the target is installed again, every file at a path the installer
+#     writes (the path set below), tracked or not;
 #   - <path>.claude-config beside any of those paths, .full-suite-active and
 #     settings.json.uninstalled[.<timestamp>] of Claude Code;
 #   - the directories this leaves empty, never the target's root.
+# A target counts as installed only when its install manifest exists, and one
+# that is not installed again keeps the files at installer paths that its
+# manifest does not track: a tool keeps its own settings at some of those paths
+# (Codex CLI: config.toml, AGENTS.md, rules/default.rules), and nothing would
+# take their place (#1120).
 # ~/.claude/settings.json is backed up and left for the installer, which
 # carries your own keys over; --reset-settings removes it too. Each file is
 # copied to the backup directory first, under claude/, codex/ or agents/ with
@@ -168,23 +173,37 @@ HAVE_JQ=0
 command -v jq > /dev/null 2>&1 && HAVE_JQ=1
 if install_tools_has "$INSTALL_TOOLS" codex && [ "$HAVE_JQ" = 0 ]; then
     if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-        INSTALL_TOOLS="$(normalize_install_tools "${INSTALL_TOOLS%codex}")" || INSTALL_TOOLS=claude
+        INSTALL_TOOLS="$(printf '%s\n' "$INSTALL_TOOLS" | tr ',' '\n' | grep -vx codex | paste -sd, -)"
+        INSTALL_TOOLS="$(normalize_install_tools "$INSTALL_TOOLS" 2> /dev/null)" || INSTALL_TOOLS=claude
     else
         die "Codex CLI: jq is required by its hook entry and was not found; install jq and run again. Nothing was changed."
+    fi
+fi
+if install_tools_has "$INSTALL_TOOLS" gemini && [ "$HAVE_JQ" = 0 ]; then
+    if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
+        INSTALL_TOOLS="$(printf '%s\n' "$INSTALL_TOOLS" | tr ',' '\n' | grep -vx gemini | paste -sd, -)"
+        INSTALL_TOOLS="$(normalize_install_tools "$INSTALL_TOOLS" 2> /dev/null)" || INSTALL_TOOLS=claude
+    else
+        die "Gemini CLI: jq is required by its hook entry and was not found; install jq and run again. Nothing was changed."
     fi
 fi
 
 CLAUDE_ROOT="$HOME/.claude"
 CODEX_ROOT="${CODEX_HOME:-$HOME/.codex}"
+GEMINI_ROOT="${GEMINI_HOME:-$HOME/.gemini}"
 AGENTS_ROOT="$HOME/.agents"
 if [ "$HAVE_JQ" = 0 ] && [ -f "$CODEX_ROOT/.install-manifest.json" ]; then
     die "Codex CLI is installed in $CODEX_ROOT, and jq, which the installer needs for it, was not found; install jq and run again. Nothing was changed."
+fi
+if [ "$HAVE_JQ" = 0 ] && [ -f "$GEMINI_ROOT/.install-manifest.json" ]; then
+    die "Gemini CLI is installed in $GEMINI_ROOT, and jq, which the installer needs for it, was not found; install jq and run again. Nothing was changed."
 fi
 
 target_root() {
     case "$1" in
         claude) printf '%s\n' "$CLAUDE_ROOT" ;;
         codex) printf '%s\n' "$CODEX_ROOT" ;;
+        gemini) printf '%s\n' "$GEMINI_ROOT" ;;
         agents) printf '%s\n' "$AGENTS_ROOT" ;;
     esac
 }
@@ -193,6 +212,7 @@ target_label() {
     case "$1" in
         claude) echo "Claude Code" ;;
         codex) echo "Codex CLI" ;;
+        gemini) echo "Gemini CLI" ;;
         agents) echo "Shared tree" ;;
     esac
 }
@@ -203,14 +223,14 @@ trap 'rm -rf "$WORK"' EXIT
 # probe_path_set: runs install.sh into a scratch HOME; see the header.
 probe_path_set() {
     local probe="$WORK/probe" tools=claude
-    [ "$HAVE_JQ" = 0 ] || tools="claude,codex"
+    [ "$HAVE_JQ" = 0 ] || tools="claude,codex,gemini"
     mkdir -p "$probe/home" "$probe/bin"
     printf '#!/bin/sh\necho "claude (clean-install path probe)"\n' > "$probe/bin/claude"
     chmod +x "$probe/bin/claude"
     echo "Finding the paths the installer writes (a test install into a scratch HOME)..."
     if ! env -u CLAUDE_MEMORY_REPO_URL -u INSTALL_TOOLS -u INSTALL_CODEX -u INSTALL_TYPE \
         -u UNINSTALL_TOOL -u INSTALL_GUARD_ASK_MODE -u PROJECT_DIR -u BOOTSTRAP_FORCE -u MANIFEST_PATH \
-        HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" \
+        HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" GEMINI_HOME="$probe/home/.gemini" \
         PATH="$probe/bin:$PATH" LAUNCHD_TARGET_DIR="$probe/launchd" SYSTEMD_USER_DIR="$probe/systemd" \
         AGENT_LANGUAGE=english CONTENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
         bash "$SCRIPT_DIR/install.sh" --tools "$tools" --type 1 --yes < /dev/null > "$probe/log" 2>&1; then
@@ -222,7 +242,7 @@ probe_path_set() {
     fi
 }
 
-# list_target <target> <root> <probe root> [<extra name>...]
+# list_target <target> <root> <probe root> <installed again 0|1> [<extra name>...]
 #   Prints FOUND <0|1>, then REMOVE <path>, SETTINGS <path> and KEEP <path>
 #   <reason> lines (tab-separated), or ERROR <reason>. A path is relative to
 #   the root. Only the manifest's keys, the probe's keys, <key>.claude-config
@@ -232,8 +252,8 @@ list_target() {
     "$_manifest_json_tool" - "$@" << 'PY'
 import json, os, re, sys
 
-target, root, probe_root = sys.argv[1:4]
-extra = sys.argv[4:]
+target, root, probe_root, again = sys.argv[1:5]
+extra = sys.argv[5:]
 MANIFEST = ".install-manifest.json"
 
 
@@ -263,8 +283,13 @@ if target == "claude" and os.path.isdir(root):
         if re.fullmatch(r"settings\.json\.uninstalled(\.[0-9]{14})?", entry):
             names.add(entry)
 
-found = os.path.isfile(manifest) or any(os.path.isfile(os.path.join(root, k)) for k in pathset)
-print("FOUND\t{}".format(1 if found else 0))
+# Only the manifest says this repository installed the target: a tool keeps
+# its own settings at some of the installer's paths (#1120).
+print("FOUND\t{}".format(1 if os.path.isfile(manifest) else 0))
+# A target installed again loses every file at an installer path, since the
+# installer's version takes its place. One that is not installed again keeps
+# a file there that the manifest does not track: nothing would replace it.
+untracked = set() if again == "1" else set(pathset) - set(tracked)
 
 
 def check(name):
@@ -293,6 +318,8 @@ for name in sorted(names):
         continue
     if why:
         print("KEEP\t{}\t{}".format(norm if norm else "-", why))
+    elif name in untracked:
+        print("KEEP\t{}\tnot installed by this repository, and the tool is not installed again".format(norm))
     else:
         print("REMOVE\t" + norm)
 if target == "claude":
@@ -308,28 +335,28 @@ PY
 
 probe_path_set
 
-# Which targets are cleaned, and the lists. Order: claude, codex, agents.
+# Which targets are cleaned, and the lists. Order: claude, codex, gemini, agents.
 : > "$WORK/remove.list"
 : > "$WORK/backup.list"
 : > "$WORK/keep.list"
 CLEANED=""
 SETTINGS_FILE=""
 SETTINGS_DROPPED=0
-for t in claude codex agents; do
+for t in claude codex gemini agents; do
     root="$(target_root "$t")"
+    selected=0
+    case "$t" in
+        claude | codex | gemini) install_tools_has "$INSTALL_TOOLS" "$t" && selected=1 ;;
+        agents) selected=1 ;;
+    esac
     extra=()
     [ "$t" != claude ] || extra=(.full-suite-active)
-    list_target "$t" "$root" "$WORK/probe/home/.$t" ${extra[@]+"${extra[@]}"} > "$WORK/$t.out" \
+    list_target "$t" "$root" "$WORK/probe/home/.$t" "$selected" ${extra[@]+"${extra[@]}"} > "$WORK/$t.out" \
         || die "the files of $(target_label "$t") could not be listed; nothing was changed."
     if grep -q '^ERROR' "$WORK/$t.out"; then
         die "$(grep '^ERROR' "$WORK/$t.out" | cut -f2-); nothing was changed."
     fi
     found="$(awk -F'\t' '$1 == "FOUND" { print $2 }' "$WORK/$t.out")"
-    selected=0
-    case "$t" in
-        claude | codex) install_tools_has "$INSTALL_TOOLS" "$t" && selected=1 ;;
-        agents) selected=1 ;;
-    esac
     eval "FOUND_$t=\"\$found\" SELECTED_$t=\$selected"
     if [ "$found" = 1 ] || [ "$selected" = 1 ]; then
         CLEANED="${CLEANED:+$CLEANED }$t"
@@ -369,11 +396,11 @@ N_BACKUP="$(wc -l < "$WORK/backup.list" | tr -d ' ')"
 echo ""
 echo "Clean install"
 if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-    echo "  Tools to install: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex)"
+    echo "  Tools to install: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
 else
     echo "  Tools to install: $INSTALL_TOOLS"
 fi
-for t in claude codex agents; do
+for t in claude codex gemini agents; do
     root="$(target_root "$t")"
     eval "found=\$FOUND_$t selected=\$SELECTED_$t"
     case " $CLEANED " in
@@ -410,12 +437,12 @@ if [ -s "$WORK/keep.list" ]; then
         printf '  %s/%s (%s)\n' "$(target_root "$t")" "$key" "$why"
     done < "$WORK/keep.list"
 fi
-for t in claude codex; do
+for t in claude codex gemini; do
     eval "found=\$FOUND_$t selected=\$SELECTED_$t"
     if [ "$found" = 1 ] && [ "$selected" = 0 ]; then
         echo ""
-        echo "WARNING: $(target_label "$t") is installed but not in the tool selection: its files are removed and"
-        echo "  not installed again. Add $t to --tools to keep it."
+        echo "WARNING: $(target_label "$t") is installed but not in the tool selection: the files this repository"
+        echo "  installed for it are removed and not installed again. Add $t to --tools to keep it."
     fi
 done
 echo ""

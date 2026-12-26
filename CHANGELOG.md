@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- Gemini CLI adapter (`adapters/gemini/`, `scripts/lib/gemini-target.{sh,ps1}`, `--tools gemini`) for command guards, subagents, shared global instructions, and installer/verify/uninstall/clean-install integration (#1124). `before-tool.{sh,ps1}` runs `core/guards/` on `BeforeTool` calls matching `run_shell_command`, blocking `block` and `ask` verdicts with exit code 2 and stderr (fail-closed). `tools/gen_agents.py` generates `adapters/gemini/agents/*.md` with strict schema keys (`name`, `description`, `kind: local`, and read-only `tools` restriction for `writes: false`). Existing user `settings.json` and `GEMINI.md` are preserved with `.claude-config` aside copies. Includes unit/installer tests (`tests/hooks/test-gemini-hook.{sh,ps1}`, `tests/scripts/test-install-gemini.{sh,ps1}`), manual cross-tool runner (`tests/cross-tool/run-gemini.sh`), CI wiring (`validate-hooks.yml`, `validate-skills.yml`), and `docs/guides/GEMINI.md`. Also adds `docs/design/antigravity-adapter.md` and `tests/cross-tool/run-agy.sh` for the consumer successor Antigravity CLI (`agy`).
+
+### Changed
+
+- HOOKS.md says what the guard ask mode does with calls outside the Bash tool (#1122): a shell loop started with the Monitor tool, a write to a protected settings path and a PowerShell tool command, per mode, and the calls that still prompt under the `auto` profile (a command a `permissions.ask` rule matches, a PowerShell command Claude Code cannot check fully, and any call after the classifier's block limit). The statements come from the Claude Code documentation and were not run. `reference/command-construction` gains a section on these calls with the form to prefer for each, and COMPATIBILITY.md a row for the `Bash` matcher on Monitor commands (Claude Code 2.1.314). No setting, guard or installer changes.
+
+### Fixed
+
+- `scripts/clean-install.sh` and `scripts/clean-install.ps1` no longer remove a tool's own files when they do not install that tool again (#1120). A target counted as installed when its install manifest existed or any file sat at a path the installer writes, and Codex CLI keeps its own settings at several of those paths (`config.toml`, `AGENTS.md`, `rules/default.rules`, `agents/*.toml`). On a Windows machine where Codex CLI was in use and this repository had never installed it, `clean-install.ps1 -DryRun -Tools claude` reported Codex as installed and listed those files for removal, and a run would have installed nothing in their place; by the same rule a `~/.claude/CLAUDE.md` of the user's counted Claude Code as installed under `--tools codex`. A target now counts as installed only when its manifest exists. A target that is cleaned but not installed again loses only what this repository wrote: the files its manifest tracks, edited or not, the `<path>.claude-config` side files, `.full-suite-active`, `settings.json.uninstalled[.<timestamp>]`, the manifest and, for Claude Code, `settings.json` as before. A file at an installer path that its manifest does not track stays and is listed under Left in place, such as a `config.toml` of the user's that the Codex installer kept beside `config.toml.claude-config`. A target that is installed again is cleaned as before, untracked files at installer paths included. An install from before install manifests existed is still cleaned when its tool is selected, and is now left in place when it is not. `tests/scripts/test-clean-install.sh` and `.ps1` gain two cases each, a Codex setup of the user's and a Codex install over the user's `config.toml`, both with Claude Code alone selected (8 checks each; 44 and 42 in all). `docs/install.md` and `docs/guides/CODEX.md` state the rule. Run: the PowerShell test on native Windows and the bash test on Ubuntu under WSL.
+
 ## 1.18.0 - 2026-12-05
 
 Tracks: `suite` 1.18.0, `plugin` 2.5.0 (the rename to `common-harness`

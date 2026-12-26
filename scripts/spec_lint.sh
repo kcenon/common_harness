@@ -87,10 +87,10 @@ overall_rc=0
 
 # 1. SKILL.md frontmatter
 SKILL_DIRS=(
-    "$ROOT_DIR/project/.claude/skills"
+    "$ROOT_DIR/core/skills"
+    "$ROOT_DIR/adapters/claude/skills"
     "$ROOT_DIR/plugin/skills"
     "$ROOT_DIR/plugin-lite/skills"
-    "$ROOT_DIR/global/skills"
 )
 SKILL_FILES=()
 for dir in "${SKILL_DIRS[@]}"; do

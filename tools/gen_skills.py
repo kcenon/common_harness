@@ -218,21 +218,14 @@ def build(root: Path) -> dict:
             raise SourceError(
                 f"{rel}/SKILL.md names what only Claude Code has ({len(refs)}): {first}. "
                 f"Use tool-neutral wording, or move the skill to {CLAUDE_DIR}/")
-        out_base = PROJECT_OUT if directory.name in PROJECT_SKILLS else GLOBAL_OUT
-        for path in files_under(directory):
-            sub = path.relative_to(directory).as_posix()
-            if sub == CODEX_DIR or sub.startswith(CODEX_DIR + "/"):
-                continue
-            outputs[f"{out_base}/{directory.name}/{sub}"] = (path.read_bytes(), mode_of(path))
         if hidden:
             outputs[f"{rel}/{CODEX_POLICY}"] = (CODEX_POLICY_TEXT.encode("utf-8"), 0o644)
 
     for directory in overlays:
         # The Claude Code part of a shared skill: added to its Claude Code
-        # copy only, never to core/skills/ and so never to ~/.agents/skills/.
+        # install only, never to core/skills/ and so never to ~/.agents/skills/.
         rel = f"{CLAUDE_DIR}/{directory.name}"
         target = root / SHARED_DIR / directory.name
-        out_base = PROJECT_OUT if directory.name in PROJECT_SKILLS else GLOBAL_OUT
         for path in files_under(directory):
             sub = path.relative_to(directory).as_posix()
             parts = sub.split("/")
@@ -244,7 +237,6 @@ def build(root: Path) -> dict:
                         f"{rel}/{sub}: {SHARED_DIR}/{directory.name}/"
                         f"{'/'.join(parts[:depth])} has the same path; the Claude Code "
                         f"part of a shared skill only adds files")
-            outputs[f"{out_base}/{directory.name}/{sub}"] = (path.read_bytes(), mode_of(path))
 
     for directory in claude:
         rel = f"{CLAUDE_DIR}/{directory.name}"
@@ -255,22 +247,13 @@ def build(root: Path) -> dict:
         if directory.name in GLOBAL_OUT_KEEP:
             raise SourceError(f"{rel}: the name is reserved in {GLOBAL_OUT}/")
         read_skill(directory, rel)
-        for path in files_under(directory):
-            sub = path.relative_to(directory).as_posix()
-            outputs[f"{GLOBAL_OUT}/{directory.name}/{sub}"] = (path.read_bytes(), mode_of(path))
     return outputs
 
 
 def stale_outputs(root: Path, outputs: dict) -> list:
     """Files in the generated places that no source produces."""
     stale = []
-    candidates = files_under(root / PROJECT_OUT)
-    global_root = root / GLOBAL_OUT
-    if global_root.is_dir():
-        for entry in sorted(global_root.iterdir()):
-            if entry.name in GLOBAL_OUT_KEEP:
-                continue
-            candidates += [entry] if entry.is_file() else files_under(entry)
+    candidates = []
     shared_root = root / SHARED_DIR
     if shared_root.is_dir():
         for entry in sorted(shared_root.iterdir()):

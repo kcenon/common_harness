@@ -119,6 +119,7 @@ PowerShell read-only discovery allowlist.
 | `autoUpdatesChannel` | Stable | 2.1.0+ | `"stable"` or `"latest"`. |
 | `skipDangerousModePermissionPrompt` | Stable | 2.0.0+ | Ignored in project settings (security). |
 | `autoMode.classifyAllShell` / `soft_deny` | Documented | 2.1.335 (run) | Written only by the `auto` [guard ask mode](HOOKS.md#guard-ask-mode) (#1094), with `permissions.defaultMode: "auto"` and without `disableAutoMode`. Read from user, managed and `--settings` settings, not from project settings. Run on 2.1.335: with `classifyAllShell` a Bash allow rule no longer passes a command without the classifier; a hook `allow` still skips it, so the entries give no decision instead. |
+| `hooks.PreToolUse` matcher `Bash`, on Monitor commands | Documented | 2.1.314 | A `Bash` matcher also runs on a shell command started with the Monitor tool; its `deny` and `ask` apply, its `allow` and `updatedInput` do not. This is how the guard entries cover a Monitor loop (#1122). Not run here. |
 | `includeGitInstructions` | Stable | 2.0.0+ | Disables extra generated Git workflow guidance so repo rules remain authoritative. |
 | `skillListingBudgetFraction` | Stable | 2.1.0+ | Caps skill listing token budget. |
 | `disableSkillShellExecution` | Stable | 2.1.0+ | Prevents skill frontmatter shell execution. |
@@ -231,7 +232,7 @@ The README v1.7.0 changelog originally claimed "All 42 bash scripts now have Pow
 
 | Surface | Bash count | PowerShell count | Coverage |
 |---|---:|---:|---:|
-| `adapters/claude/hooks/*.sh` | 6 | 6 | 6/6 (100%) |
+| `adapters/claude/hooks/*.sh` | 3 | 3 | 3/3 (100%) |
 
 The counts cover paired guards only: `bash-sensitive-read-guard.ps1` and `shell-env-secret-guard.ps1` are Windows-only (#964), because macOS and Linux cover secret reads through the shell with the Bash sandbox read-deny (for files under the working directory, plus the home-anchored rules; see [ENFORCEMENT.md](ENFORCEMENT.md#secrets-outside-the-working-directory) for the list and the files left readable on purpose) while Windows has no OS sandbox, so both are excluded from the counts and from the parity audit.
 

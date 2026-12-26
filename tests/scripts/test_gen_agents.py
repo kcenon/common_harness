@@ -31,7 +31,7 @@ gen = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = gen
 spec.loader.exec_module(gen)
 
-TREES = (gen.ROLE_DIR, gen.CLAUDE_SETTINGS_DIR, gen.CLAUDE_OUT_DIR, gen.CODEX_OUT_DIR)
+TREES = (gen.ROLE_DIR, gen.CLAUDE_SETTINGS_DIR, gen.CLAUDE_OUT_DIR, gen.CODEX_OUT_DIR, gen.GEMINI_OUT_DIR)
 # CI sets GEN_AGENTS_REQUIRE_TOML so that a missing parser fails, not skips.
 needs_toml = unittest.skipIf(tomllib is None and not os.environ.get("GEN_AGENTS_REQUIRE_TOML"),
                              "tomllib/tomli not available")
@@ -73,13 +73,14 @@ class CommittedOutputTests(unittest.TestCase):
         code, err = run(REPO, "--check")
         self.assertEqual(code, 0, err)
 
-    def test_every_role_has_both_outputs(self):
+    def test_every_role_has_all_outputs(self):
         # Defect: a role that one tool silently does not get.
         names = set(roles())
         self.assertEqual(len(names), 9)
         for name in names:
             self.assertTrue((REPO / gen.CLAUDE_OUT_DIR / f"{name}.md").is_file(), name)
             self.assertTrue((REPO / gen.CODEX_OUT_DIR / f"{name}.toml").is_file(), name)
+            self.assertTrue((REPO / gen.GEMINI_OUT_DIR / f"{name}.md").is_file(), name)
 
 
 class CheckModeTests(Sandbox):
@@ -99,6 +100,12 @@ class CheckModeTests(Sandbox):
         code, err = run(self.root, "--check")
         self.assertEqual(code, 2)
         self.assertIn("analyst.toml: differs", err)
+
+    def test_hand_edit_of_gemini_file_fails(self):
+        self.edit(f"{gen.GEMINI_OUT_DIR}/analyst.md", "kind: local", "kind: remote")
+        code, err = run(self.root, "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("analyst.md: differs", err)
 
     def test_generated_file_without_role_fails(self):
         # Defect: a removed role leaves an agent file that is still installed.
@@ -184,6 +191,42 @@ class CodexOutputTests(unittest.TestCase):
         data = tomllib.loads(rendered)
         self.assertEqual(data["developer_instructions"], body)
         self.assertEqual(data["description"], 'say "hi"')
+
+
+class GeminiOutputTests(unittest.TestCase):
+    ALLOWED_KEYS = {"name", "description", "kind", "tools"}
+
+    def test_frontmatter_uses_only_strict_schema_keys(self):
+        # Defect: an unknown top-level key causes Gemini CLI's strict loader to
+        # reject the agent definition (G5).
+        seen = set()
+        for name, role in roles().items():
+            text = (REPO / gen.GEMINI_OUT_DIR / f"{name}.md").read_text(encoding="utf-8")
+            front, body = gen.split_frontmatter(text, name)
+            self.assertTrue(front[0].startswith("# " + gen.GENERATED_MARK), name)
+            keys = set()
+            tools = []
+            in_tools = False
+            for line in front[1:]:
+                if line.startswith("  - ") and in_tools:
+                    tools.append(line[4:])
+                    continue
+                in_tools = False
+                key, sep, value = line.partition(":")
+                self.assertTrue(sep, f"{name}: malformed frontmatter line {line!r}")
+                self.assertIn(key, self.ALLOWED_KEYS, f"{name}: disallowed key {key!r}")
+                keys.add(key)
+                if key == "tools":
+                    in_tools = True
+            if role["writes"]:
+                self.assertEqual(keys, {"name", "description", "kind"}, name)
+                self.assertEqual(tools, [], name)
+            else:
+                self.assertEqual(keys, {"name", "description", "kind", "tools"}, name)
+                self.assertEqual(tuple(tools), gen.GEMINI_READ_ONLY_TOOLS, name)
+            self.assertEqual(body, role["body"], name)
+            seen.add(role["writes"])
+        self.assertEqual(seen, {True, False})
 
 
 if __name__ == "__main__":

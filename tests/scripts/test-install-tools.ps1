@@ -107,7 +107,7 @@ try {
     # order, or twice; a misspelt tool installs nothing and says nothing.
     $null = Check ((ConvertTo-InstallToolList ' Codex,claude,codex') -ceq 'claude,codex') 'a list in any order and case comes out claude,codex, each once'
     $refused = $false
-    try { $null = ConvertTo-InstallToolList 'claude,gemini' } catch { $refused = $true }
+    try { $null = ConvertTo-InstallToolList 'claude,unknown-tool' } catch { $refused = $true }
     $null = Check $refused 'an unknown tool is refused'
     # Defect: the default is not "the tools found", or not Claude Code when
     # none is found; a tool installed before is dropped. Run in a child pwsh,

@@ -16,7 +16,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-SKILLS="$REPO_ROOT/global/skills/_internal"
+SKILLS="$REPO_ROOT/adapters/claude/skills"
 CONTRACT="$SKILLS/harness/reference/verification-contract.md"
 CONTRACT_NAME="verification-contract.md"
 
@@ -129,7 +129,7 @@ echo ""
 echo "[Every harness reference that mentions a review loop links to the contract]"
 checked=0
 loop_files=0
-for f in "$SKILLS/harness/SKILL.md" "$SKILLS"/harness/reference/*.md "$SKILLS/fleet-orchestrator/SKILL.md"; do
+for f in "$SKILLS/harness/SKILL.md" "$SKILLS"/harness/reference/*.md; do
     [ -f "$f" ] || continue
     [ "$f" = "$CONTRACT" ] && continue
     checked=$((checked + 1))
@@ -152,7 +152,7 @@ fi
 
 echo ""
 echo "[The shared invariants carry the round budget and the stop signal]"
-INVARIANTS="$SKILLS/_shared/invariants.md"
+INVARIANTS="$REPO_ROOT/global/skills/_internal/_shared/invariants.md"
 for needle in 'Round budget: one full review and one narrow recheck per unit' \
     'Stop signal: halt and report after two consecutive rounds'; do
     if grep -qF -- "$needle" "$INVARIANTS"; then

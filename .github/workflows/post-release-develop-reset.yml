@@ -1,34 +1,44 @@
 name: Post-release develop reset
 
-# Aligns the `develop` branch SHA with `main` after each release merge.
-# Squash-merging `develop` → `main` produces a single commit on main with a
+# Aligns the `develop` branch SHA with `main` after a release PR merges.
+# Squash-merging `develop` -> `main` produces a single commit on main with a
 # different SHA than the source commits, so develop drifts in graph distance
 # even when content is identical. In addition, the repository has
 # delete_branch_on_merge=true, so GitHub auto-deletes develop the moment the
 # release PR merges. This workflow re-creates develop at main's HEAD so the
 # next release cut starts from a clean zero-divergence state.
 #
+# Safety guards:
+#   1. Triggered only by merged release PRs (`develop` or `release/*` -> `main`)
+#      or explicit `workflow_dispatch` — never by force-pushes, history
+#      rewrites, or branch recreations on `main`.
+#   2. Before deleting an existing `develop` branch, verifies that no unmerged
+#      content would be lost (`develop` commit tree equals `main` commit tree,
+#      or `develop` is still at the just-merged PR's head SHA). Refuses to
+#      delete `develop` otherwise unless `workflow_dispatch` sets `force=true`.
+#
 # Prerequisites (configured in repository settings):
 #   - Default branch is `main` — GitHub refuses to delete whichever branch is
 #     set as the repository default.
 #   - develop.allow_deletions: true — server-side branch protection permits
 #     deletions.
-#
-# The workflow uses only contents:write permission, which the default
-# GITHUB_TOKEN grants. No PAT or administration scope is required.
-#
-# Idempotency: the workflow handles three states it can find develop in —
-#   (a) develop matches main — skip.
-#   (b) develop exists but differs from main — delete, then create fresh.
-#   (c) develop does not exist (auto-deleted by the release merge) — create.
 
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Reset develop even when its tree differs from main (destructive)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
+  pull-requests: read
 
 concurrency:
   group: post-release-develop-reset
@@ -36,27 +46,35 @@ concurrency:
 
 jobs:
   reset-develop:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       (github.event.pull_request.head.ref == 'develop' ||
+        startsWith(github.event.pull_request.head.ref, 'release/')))
     runs-on: ubuntu-latest
     steps:
       - name: Ensure develop matches main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref || '' }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          FORCE_RESET: ${{ inputs.force || false }}
         run: |
           set -euo pipefail
 
           main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')
 
           # Detect develop existence by gh api's exit code. `gh api` prints
-          # the error body to stdout on 404, so the previous `|| echo ""`
-          # pattern captured the error JSON as a non-empty string and tricked
-          # the branch below into attempting to delete a missing ref.
+          # the error body to stdout on 404, so check its exit status first.
           if develop_json=$(gh api "repos/$REPO/git/ref/heads/develop" 2>/dev/null); then
-            develop_sha=$(echo "$develop_json" | jq -r '.object.sha')
+            develop_sha=$(jq -r '.object.sha' <<< "$develop_json")
           else
             develop_sha=""
           fi
 
+          echo "event   = $EVENT_NAME"
           echo "main    = $main_sha"
           echo "develop = ${develop_sha:-<missing>}"
 
@@ -66,6 +84,23 @@ jobs:
           fi
 
           if [ -n "$develop_sha" ]; then
+            main_tree=$(gh api "repos/$REPO/git/commits/$main_sha" --jq '.tree.sha')
+            develop_tree=$(gh api "repos/$REPO/git/commits/$develop_sha" --jq '.tree.sha')
+            echo "main tree    = $main_tree"
+            echo "develop tree = $develop_tree"
+
+            if [ "$develop_tree" = "$main_tree" ]; then
+              echo "develop tree matches main tree — safe to reset."
+            elif [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_HEAD_REF" = "develop" ] && [ "$develop_sha" = "$PR_HEAD_SHA" ]; then
+              echo "develop is still at the merged release PR head ($PR_HEAD_SHA) — safe to reset."
+            elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_RESET" = "true" ]; then
+              echo "workflow_dispatch force=true — overriding tree-diff safety guard."
+            else
+              echo "REFUSING to delete develop ($develop_sha): its tree ($develop_tree) differs from main ($main_tree), indicating unmerged commits on develop." >&2
+              echo "Reconcile develop with main first, or trigger this workflow manually with force=true if intentional." >&2
+              exit 1
+            fi
+
             echo "develop is at $develop_sha — deleting before recreation."
             gh api -X DELETE "repos/$REPO/git/refs/heads/develop"
           else
@@ -89,6 +124,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha' 2>/dev/null || echo "unknown")
@@ -99,6 +135,7 @@ jobs:
             echo ""
             echo "| Field | Value |"
             echo "|---|---|"
+            echo "| event | \`$EVENT_NAME\` |"
             echo "| main SHA | \`$main_sha\` |"
             echo "| develop SHA | \`$develop_sha\` |"
             echo "| default branch | $default |"

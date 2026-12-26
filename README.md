@@ -7,12 +7,12 @@ Status: active · Release: [v1.18.0](https://github.com/kcenon/common_harness/re
 </p>
 
 <p align="center">
-  <strong>Easily share and sync coding-agent settings (Claude Code, Codex) across multiple systems</strong>
+  <strong>Easily share and sync coding-agent settings (Claude Code, Codex, Gemini CLI) across multiple systems</strong>
 </p>
 
 Claude Code documentation moved to `code.claude.com/docs/en/*`; the links here use the new hosts. [COMPATIBILITY.md](COMPATIBILITY.md#settings-field-inventory-and-stability) classifies the stability of each settings field.
 
-The repository serves Claude Code and Codex from one tool-neutral source; see [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md). It was named `claude-config`, and its plugins `claude-config` and `claude-config-lite`, before #1085; [docs/install.md](docs/install.md#repository-rename) says what an existing install changes.
+The repository serves Claude Code, Codex, and Gemini CLI from one tool-neutral source; see [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md). It was named `claude-config`, and its plugins `claude-config` and `claude-config-lite`, before #1085; [docs/install.md](docs/install.md#repository-rename) says what an existing install changes.
 
 ---
 
@@ -37,8 +37,6 @@ grep -E "^(name|email):" ~/.claude/git-identity.md
 | Backup settings | `./scripts/backup.sh` | `.\scripts\backup.ps1` |
 | Sync settings | `./scripts/sync.sh` | `.\scripts\sync.ps1` |
 | Verify backup | `./scripts/verify.sh` | `.\scripts\verify.ps1` |
-| Batch open issues | `./scripts/batch-issue-work.sh <org/repo>` | `.\scripts\batch-issue-work.ps1 -OrgProject <org/repo>` |
-| Batch failing PRs | `./scripts/batch-pr-work.sh <org/repo>` | `.\scripts\batch-pr-work.ps1 -OrgProject <org/repo>` |
 
 For detailed scenarios, see [Use Cases and FAQ](docs/guides/USE_CASES.md).
 
@@ -62,7 +60,7 @@ Install common_harness and your coding agent gains these capabilities. Claude Co
 
 **Agent team design** — `/harness` designs multi-agent architectures tailored to your project, with 8 architecture patterns and orchestrator templates.
 
-**Cross-platform** — Everything works on macOS, Linux, and Windows (PowerShell). The memory sync scheduler is the Unix-only exception; see [`COMPATIBILITY.md`](COMPATIBILITY.md#cross-platform-notes).
+**Cross-platform** — Everything works on macOS, Linux, and Windows (PowerShell). See [`COMPATIBILITY.md`](COMPATIBILITY.md#cross-platform-notes).
 
 **On-demand context** — Rules and skills load only when the current task needs them; detailed references stay in `.claude/reference/` until you ask for them. See [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md).
 
@@ -101,15 +99,16 @@ From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `
 | Installation, enterprise and personal settings, advanced usage | [docs/guides/INSTALLATION.md](docs/guides/INSTALLATION.md) |
 | Repository layout | [docs/guides/STRUCTURE.md](docs/guides/STRUCTURE.md) |
 | Automatic behavior, rules, skills, agents, MCP, scripts, git hooks | [docs/guides/FEATURES.md](docs/guides/FEATURES.md) |
-| Use cases, FAQ, memory sync | [docs/guides/USE_CASES.md](docs/guides/USE_CASES.md) |
+| Use cases and FAQ | [docs/guides/USE_CASES.md](docs/guides/USE_CASES.md) |
 | Hooks reference | [HOOKS.md](HOOKS.md) |
 | Codex CLI guards: install, trust step, config template, command rules, port comparison | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Gemini CLI adapter: install, BeforeTool guards, subagents, settings preservation | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
 | Prerequisites and compatibility | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Installer internals (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | Branch model and release workflow | [docs/branching-strategy.md](docs/branching-strategy.md) |
 | Official vs custom features | [docs/CUSTOM_EXTENSIONS.md](docs/CUSTOM_EXTENSIONS.md) |
 | Context size and per-skill consumption | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
-| Memory sync operations and threat model | [docs/MEMORY_SYNC.md](docs/MEMORY_SYNC.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| Threat model (Codex guards, guard ask mode) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README rules and the lint that enforces them | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
 | Documentation index | [docs/README.md](docs/README.md) |
 | Release notes | [CHANGELOG.md](CHANGELOG.md) |

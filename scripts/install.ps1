@@ -1,4 +1,4 @@
-# Common Harness Auto-Installer (PowerShell)
+﻿# Common Harness Auto-Installer (PowerShell)
 # =================================================
 # Installs backed up CLAUDE.md settings to a new Windows system
 # Requires: PowerShell 7+ (pwsh). Not optional -- this script uses the
@@ -151,8 +151,7 @@ function Deploy-InstallHooks {
         $hooksLibDir = Join-Path $hooksDir 'lib'
         Copy-InstallHookFiles -SourceDir $sharedLibSource -DestinationDir $hooksLibDir -Filters @(
             'validate-commit-message.sh',
-            'validate-language.sh',
-            'validate-traceability.sh'
+            'validate-language.sh'
         ) -KeyPrefix 'hooks/lib'
     }
 
@@ -161,8 +160,7 @@ function Deploy-InstallHooks {
         'timeout-wrapper.sh',
         'CommonHelpers.psm1',
         'validate-commit-message.sh',
-        'validate-language.sh',
-        'validate-traceability.sh'
+        'validate-language.sh'
     )
     foreach ($lib in $requiredLibs) {
         if (-not (Test-Path -LiteralPath (Join-Path $hooksDir 'lib' $lib) -PathType Leaf)) {
@@ -247,9 +245,6 @@ function Install-GlobalSettingsAndHooks {
 
         $settingsUpdated = Update-ClaudeSettingsJson -SettingsPath $settingsTmp -AgentLang $agentLanguage -ContentLang $contentLanguage
 
-        # The memory hooks are registered only where memory sync is set up (#1024).
-        $droppedMemoryHooks = Remove-MemoryHooksUnlessSynced -SettingsPath $settingsTmp -ClaudeDir $ClaudeDir
-
         Deploy-InstallHooks -ClaudeDir $ClaudeDir
 
         Move-Item -LiteralPath $settingsTmp -Destination $destSettings -Force -ErrorAction Stop
@@ -266,9 +261,6 @@ function Install-GlobalSettingsAndHooks {
     }
     if ($retiredKeys -and $retiredKeys.Count -gt 0) {
         Write-Info "removed retired setting: $($retiredKeys -join ', ')"
-    }
-    if ($droppedMemoryHooks -and $droppedMemoryHooks.Count -gt 0) {
-        Write-Info "memory sync not set up, so these hooks are not registered: $($droppedMemoryHooks -join ', ') (rerun the installer after setting it up; see docs/MEMORY_SYNC.md)"
     }
     if ($guardMode -ne 'ask') {
         Write-Warn "guard ask mode: $guardMode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."
@@ -650,9 +642,11 @@ if ($uninstallList) {
     }
     . (Join-Path $ScriptDir 'install-manifest.ps1')
     . (Join-Path $ScriptDir 'lib' 'codex-target.ps1')
+    . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
     try {
         if (Test-InstallTool $uninstallList 'claude') { Uninstall-ClaudeGlobal }
         if (Test-InstallTool $uninstallList 'codex') { Uninstall-CodexTarget }
+        if (Test-InstallTool $uninstallList 'gemini') { Uninstall-GeminiTarget }
     } catch {
         Write-Err "Uninstall failed: $_"
         exit 1
@@ -670,13 +664,16 @@ try {
 }
 $installTools = $toolChoice.Tools
 if ($toolChoice.Source -eq 'detected') {
-    Write-Info "Tools: $installTools (found on this machine; choose with -Tools claude,codex)"
+    Write-Info "Tools: $installTools (found on this machine; choose with -Tools claude,codex,gemini)"
 } else {
     Write-Info "Tools: $installTools"
 }
 $sharedTreeInstalled = $false
 if (Test-InstallTool $installTools 'codex') {
     . (Join-Path $ScriptDir 'lib' 'codex-target.ps1')
+}
+if (Test-InstallTool $installTools 'gemini') {
+    . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
 }
 
 # Guard ask mode (#1094): INSTALL_GUARD_ASK_MODE (ask, resolve or auto). Unset
@@ -686,25 +683,27 @@ if ($env:INSTALL_GUARD_ASK_MODE -and $env:INSTALL_GUARD_ASK_MODE -cnotin @('ask'
     exit 1
 }
 if (-not (Test-InstallTool $installTools 'claude')) {
-    # Codex alone: the shared tree and the Codex adapter. Nothing under
-    # ~/.claude is written, and the Claude Code CLI check and the language
-    # prompts do not run. The content-language policy is CONTENT_LANGUAGE,
-    # else the one an earlier Claude Code install recorded, else english, so
-    # that this run does not re-render the file ~/.claude/CLAUDE.md imports.
+    # Non-Claude tools only (codex and/or gemini): the shared tree and each
+    # selected adapter. Nothing under ~/.claude is written.
     . (Join-Path $ScriptDir 'install-manifest.ps1')
-    $codexContentLanguage = if ($env:CONTENT_LANGUAGE) { $env:CONTENT_LANGUAGE } else { Read-SettingsContentLanguage -Path (Join-Path $HOME '.claude/settings.json') }
-    if (-not $codexContentLanguage) { $codexContentLanguage = 'english' }
-    Write-Info "Installing the shared tree ($(Join-Path $HOME '.agents')) and the Codex CLI adapter ($(Get-CodexTargetHome))"
+    $nonClaudeContentLanguage = if ($env:CONTENT_LANGUAGE) { $env:CONTENT_LANGUAGE } else { Read-SettingsContentLanguage -Path (Join-Path $HOME '.claude/settings.json') }
+    if (-not $nonClaudeContentLanguage) { $nonClaudeContentLanguage = 'english' }
+    Write-Info "Installing the shared tree ($(Join-Path $HOME '.agents')) and selected adapter(s): $installTools"
     try {
         . (Join-Path $BackupDir 'scripts' 'lib' 'shared-instructions.ps1')
-        Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $codexContentLanguage
-        Install-CodexTarget -RepoDir $BackupDir -ContentLanguage $codexContentLanguage
+        Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        if (Test-InstallTool $installTools 'codex') {
+            Install-CodexTarget -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        }
+        if (Test-InstallTool $installTools 'gemini') {
+            Install-GeminiTarget -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        }
     } catch {
-        Write-Err "Codex target install failed: $_"
+        Write-Err "Target install failed: $_"
         exit 1
     }
     Write-Host ""
-    Write-Success "Codex target installed. Check it with: ./scripts/verify.ps1 -Tools codex"
+    Write-Success "Target(s) installed ($installTools). Check with: ./scripts/verify.ps1 -Tools $installTools"
     exit 0
 }
 
@@ -715,7 +714,7 @@ Confirm-ClaudeCli
 # ── Installation type selection ───────────────────────────────
 
 Write-Info "Select installation type:"
-Write-Host "  1) Global settings only (~/.claude/)"
+Write-Host "  1) Global settings only (~/.agents/ + selected tools)"
 Write-Host "  2) Project settings only (current directory)"
 Write-Host "  3) Both (recommended)"
 Write-Host "  4) Enterprise settings only (admin required)"
@@ -961,16 +960,21 @@ if ($installType -eq '1' -or $installType -eq '3' -or $installType -eq '5') {
     # Claude Code 슬래시 카탈로그에 노출되지 않으며, 글로벌 CLAUDE.md의
     # "Skill Aliases" 키워드 목록에 따라 leading keyword 호출로만 실행된다.
     # `Copy-Item -Path "$src\*"` 패턴으로 _policy.md 같은 루트 레벨 파일까지 복사한다.
-    $skillsSource = Join-Path $BackupDir "global/skills"
-    if (Test-Path $skillsSource) {
+    $coreSkillsSource = Join-Path $BackupDir "core/skills"
+    if (Test-Path $coreSkillsSource) {
+        . (Join-Path $BackupDir 'scripts' 'lib' 'shared-skills.ps1')
         $skillsDir = Join-Path $claudeDir "skills"
         Ensure-Directory $skillsDir
+        $gskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-gskills-$([guid]::NewGuid())"
         try {
-            Copy-ManifestTree -SourceDir $skillsSource -DestinationDir $skillsDir -KeyPrefix 'skills'
+            Copy-ClaudeSkillsSource -RepoDir $BackupDir -Scope global -Destination $gskillsTmp
+            Copy-ManifestTree -SourceDir $gskillsTmp -DestinationDir $skillsDir -KeyPrefix 'skills'
             $skillCount = (Get-ChildItem -Path $skillsDir -Filter SKILL.md -Recurse -ErrorAction SilentlyContinue).Count
             Write-Success "Global Skills ($skillCount) installed!"
         } catch {
             Write-Err "Failed to copy global skills: $_"
+        } finally {
+            Remove-Item -LiteralPath $gskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 
@@ -1115,11 +1119,9 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     }
 
     # rules directory
-    $sourceRules = Join-Path $BackupDir "project/.claude/rules"
-    if (Test-Path $sourceRules) {
+    if ((Test-Path (Join-Path $BackupDir "core/rules")) -or (Test-Path (Join-Path $BackupDir "adapters/claude/rules"))) {
         $rulesTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-rules-$([guid]::NewGuid())"
-        New-Item -ItemType Directory -Path $rulesTmp -Force | Out-Null
-        Copy-Item -Path (Join-Path $sourceRules '*') -Destination $rulesTmp -Recurse -Force
+        Copy-ClaudeRulesSource -RepoDir $BackupDir -Destination $rulesTmp
         # Issue #411: render any .md.tmpl found under rules/ with the chosen policy phrase.
         Invoke-PolicyTemplatesInDir -Path $rulesTmp `
             -ContentLanguage $script:contentLanguage -AgentDisplay $script:agentDisplayLang -AgentLanguage $script:agentLanguage
@@ -1129,17 +1131,22 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     }
 
     # reference directory (on-demand docs relocated out of rules/ -- issue #714)
-    $sourceReference = Join-Path $BackupDir "project/.claude/reference"
+    $sourceReference = Join-Path $BackupDir "core/rules/reference"
     if (Test-Path $sourceReference) {
         Copy-ManifestTree -SourceDir $sourceReference -DestinationDir (Join-Path $projectClaudeDir 'reference') -KeyPrefix '.claude/reference'
         Write-Success "Reference directory installed!"
     }
 
     # Skills directory
-    $sourceSkills = Join-Path $BackupDir "project/.claude/skills"
-    if (Test-Path $sourceSkills) {
-        Copy-ManifestTree -SourceDir $sourceSkills -DestinationDir (Join-Path $projectClaudeDir 'skills') -KeyPrefix '.claude/skills'
-        Write-Success "Skills directory installed!"
+    if (Test-Path (Join-Path $BackupDir "core/skills")) {
+        $pskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-pskills-$([guid]::NewGuid())"
+        try {
+            Copy-ClaudeSkillsSource -RepoDir $BackupDir -Scope project -Destination $pskillsTmp
+            Copy-ManifestTree -SourceDir $pskillsTmp -DestinationDir (Join-Path $projectClaudeDir 'skills') -KeyPrefix '.claude/skills'
+            Write-Success "Skills directory installed!"
+        } finally {
+            Remove-Item -LiteralPath $pskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 
     # commands directory
@@ -1223,6 +1230,29 @@ if (Test-InstallTool $installTools 'codex') {
     }
 }
 
+# ── Gemini CLI adapter, when the tool selection names it ─────
+
+if (Test-InstallTool $installTools 'gemini') {
+    Write-Host ""
+    Write-Host "======================================================"
+    Write-Info "Gemini CLI adapter ($(Get-GeminiTargetHome))"
+    Write-Host "======================================================"
+    if (-not (Get-Command Invoke-ManifestTrackedCopy -ErrorAction SilentlyContinue)) {
+        . (Join-Path $ScriptDir 'install-manifest.ps1')
+    }
+    try {
+        if (-not $sharedTreeInstalled) {
+            . (Join-Path $BackupDir 'scripts' 'lib' 'shared-instructions.ps1')
+            Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
+            $sharedTreeInstalled = $true
+        }
+        Install-GeminiTarget -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
+    } catch {
+        Write-Err "Gemini target install failed: $_"
+        exit 1
+    }
+}
+
 # ── Installation summary ──────────────────────────────────────
 
 Write-Host ""
@@ -1296,7 +1326,7 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
     Write-Host "    - $projectDir\.claude\rules\ (Guidelines)"
     Write-Host "    - $projectDir\.claude\reference\ (On-demand reference docs)"
     Write-Host "    - $projectDir\.claude\settings.json (Permission settings)"
-    $sourceSkills = Join-Path $BackupDir "project/.claude/skills"
+    $sourceSkills = Join-Path $BackupDir "core/skills"
     if (Test-Path $sourceSkills) {
         Write-Host "    - $projectDir\.claude\skills\ (Skills)"
     }
@@ -1316,6 +1346,12 @@ if (Test-InstallTool $installTools 'codex') {
     Write-Host "    - $(Get-CodexTargetHome) (hooks/, agents/, hooks.json, AGENTS.md)"
 }
 
+if (Test-InstallTool $installTools 'gemini') {
+    Write-Host "  Gemini CLI:"
+    Write-Host "    - ~/.agents/ (shared tree)"
+    Write-Host "    - $(Get-GeminiTargetHome) (hooks/, agents/, settings.json, GEMINI.md)"
+}
+
 Write-Host ""
 Write-Host "======================================================"
 Write-Info "Next steps"
@@ -1328,14 +1364,14 @@ Write-Host ""
 Write-Host "2. Set PowerShell execution policy (if needed):"
 Write-Host "     Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser"
 Write-Host ""
-Write-Host "3. Restart Claude Code:"
+Write-Host "3. Restart installed AI CLI tools (Claude Code / Codex CLI / Gemini CLI):"
 Write-Host "     Open a new terminal or restart current session"
 Write-Host ""
-Write-Host "4. Statusline npm packages (if not installed):"
+Write-Host "4. Claude Code statusline npm packages (optional, if not installed):"
 Write-Host "     npm install -g ccstatusline claude-limitline"
 Write-Host ""
-Write-Host "5. Verify settings:"
-Write-Host "     Get-Content `$HOME\.claude\CLAUDE.md"
+Write-Host "5. Verify installation:"
+Write-Host "     .\scripts\verify.ps1"
 Write-Host ""
 
 Write-Success "Installation complete!"
