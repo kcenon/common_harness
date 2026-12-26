@@ -89,8 +89,7 @@ main ← develop ← feature/*
 6. **Recreate `develop` from `main`** to synchronize histories.
 
    **Automated path (preferred).** The `post-release-develop-reset` workflow
-   (`.github/workflows/post-release-develop-reset.yml`) runs on every push to
-   `main` and performs the reset server-side. No manual action required when
+   (`.github/workflows/post-release-develop-reset.yml`) runs when a release PR (`develop` or `release/*` -> `main`) is merged (or via `workflow_dispatch`) and performs the reset server-side, refusing to delete `develop` if its tree differs from `main`. No manual action required when
    the release PR is squash-merged through the normal flow.
 
    **Manual path (fallback).** When the workflow is disabled, failed, or you
@@ -141,7 +140,7 @@ main ← develop ← feature/*
 |-------|---------------|
 | Pull request to `main` | Yes — full validation (skills, hooks, shellcheck) |
 | Pull request to `develop` | Yes — full validation when workflow path filters match |
-| Push to any branch | No (a push to `main` runs only `post-release-develop-reset.yml`) |
+| Push to any branch | No (`post-release-develop-reset.yml` triggers only on merged release PRs to `main` or `workflow_dispatch`) |
 | Tag push (`v*`) | No (releases are created manually) |
 | Schedule | `check-anthropic-installer.yml` weekly; `batch-drift-regression.yml` and `validate-memory.yml` nightly |
 
