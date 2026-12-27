@@ -165,11 +165,6 @@ git이 포크에 접근할 자격 증명을 따로 갖고 있어야 합니다(�
 
 ## Memory sync (다중 머신)
 
-Memory sync는 Claude Code의 auto-memory를 비공개 git 저장소를 통해 모든 머신 간에 일관되게 유지합니다. 다음 문서를 참조하세요:
+다중 머신 메모리 동기화 스크립트 및 운영 문서는 #1135에서 제거되었습니다.
 
-Scheduler 자동화는 Unix 전용입니다. macOS는 `launchd`, Linux는 `systemd` user timer를 사용하며, Windows 사용자는 WSL에서 Linux 경로로 실행해야 합니다. Memory sync의 native PowerShell scheduling은 지원하지 않습니다.
-
-- [운영 가이드](../../docs/MEMORY_SYNC.md) — 일상 운영, 문제 해결, 롤백, 충돌 해결
 - [위협 모델](../../docs/THREAT_MODEL.md) — 보안 분석, 7가지 위협 카테고리, 5층 방어
-- [검증 명세](../../docs/MEMORY_VALIDATION_SPEC.md) — 검증기 계약과 frontmatter 스키마
-- [신뢰 모델](../../docs/MEMORY_TRUST_MODEL.md) — 신뢰 계층과 라이프사이클

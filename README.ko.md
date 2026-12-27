@@ -1,18 +1,18 @@
 # Common Harness: 범용 에이전트 설정
 
-Status: active · Release: [v1.18.0](https://github.com/kcenon/common_harness/releases/tag/v1.18.0) · [English](README.md)
+Status: active · Release: [v1.19.0](https://github.com/kcenon/common_harness/releases/tag/v1.19.0) · [English](README.md)
 
 <p align="center">
   <a href="https://github.com/kcenon/common_harness/actions/workflows/validate-skills.yml"><img src="https://github.com/kcenon/common_harness/actions/workflows/validate-skills.yml/badge.svg" alt="CI"></a>
 </p>
 
 <p align="center">
-  <strong>여러 시스템 간에 코딩 에이전트(Claude Code, Codex) 설정을 쉽게 공유하고 동기화하는 도구</strong>
+  <strong>여러 시스템 간에 코딩 에이전트(Claude Code, Codex, Gemini CLI) 설정을 쉽게 공유하고 동기화하는 도구</strong>
 </p>
 
 Claude Code 문서는 `code.claude.com/docs/en/*`로 이동했고, 이 문서의 링크는 새 주소를 씁니다. settings 필드별 안정성 분류는 [COMPATIBILITY.md](COMPATIBILITY.md#settings-field-inventory-and-stability)를 확인하세요.
 
-이 저장소는 하나의 도구 중립 원본으로 Claude Code와 Codex를 함께 지원합니다. [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md)를 확인하세요. #1085 전에는 저장소 이름이 `claude-config`, 플러그인 이름이 `claude-config`, `claude-config-lite`였으며, 기존 설치에서 바꿀 것은 [docs/install.md](docs/install.md#repository-rename)에 있습니다.
+이 저장소는 하나의 도구 중립 원본으로 Claude Code, Codex, Gemini CLI를 함께 지원합니다. [docs/design/tool-neutral-layout.md](docs/design/tool-neutral-layout.md)를 확인하세요. #1085 전에는 저장소 이름이 `claude-config`, 플러그인 이름이 `claude-config`, `claude-config-lite`였으며, 기존 설치에서 바꿀 것은 [docs/install.md](docs/install.md#repository-rename)에 있습니다.
 
 ---
 
@@ -37,8 +37,6 @@ grep -E "^(name|email):" ~/.claude/git-identity.md
 | 설정 백업 | `./scripts/backup.sh` | `.\scripts\backup.ps1` |
 | 설정 동기화 | `./scripts/sync.sh` | `.\scripts\sync.ps1` |
 | 백업 검증 | `./scripts/verify.sh` | `.\scripts\verify.ps1` |
-| 열린 이슈 일괄 처리 | `./scripts/batch-issue-work.sh <org/repo>` | `.\scripts\batch-issue-work.ps1 -OrgProject <org/repo>` |
-| 실패 PR 일괄 처리 | `./scripts/batch-pr-work.sh <org/repo>` | `.\scripts\batch-pr-work.ps1 -OrgProject <org/repo>` |
 
 상세 시나리오는 [사용 시나리오와 FAQ](docs/guides/USE_CASES.ko.md)를 참조하세요.
 
@@ -48,7 +46,7 @@ grep -E "^(name|email):" ~/.claude/git-identity.md
 
 common_harness를 설치하면 코딩 에이전트에 다음 기능이 적용됩니다. Claude Code에는 모두 적용되고, Codex CLI에 적용되는 범위는 [docs/guides/CODEX.md](docs/guides/CODEX.md)에 있습니다.
 
-**보안** — `.env`, `.pem`, 인증 정보 파일이 자동으로 읽기/쓰기 차단됩니다. `rm -rf /` 같은 되돌릴 수 없는 명령은 거부되고, `git reset --hard`나 `git push --force` 같은 파괴적인 명령은 먼저 확인을 요청합니다.
+**보안** — `.env`, `.pem`, 인증 정보 파일은 네이티브 `permissions.deny` 규칙과 OS 샌드박스로 읽기/쓰기가 차단되며, `rm -rf /`, `rm -rf ~`, `chmod 777`, `gh repo delete`, 보호 브랜치 직접 push는 네이티브 거부 규칙, Codex `rules/default.rules`, Git 훅으로 차단됩니다.
 
 **자동 포맷팅** — `common-harness` 플러그인을 설치하면 편집할 때마다 자동 포맷: Python (black), TypeScript (prettier), Go (gofmt), Rust (rustfmt), C++ (clang-format), Kotlin (ktlint).
 
@@ -62,7 +60,7 @@ common_harness를 설치하면 코딩 에이전트에 다음 기능이 적용됩
 
 **에이전트 팀 설계** — `/harness`로 프로젝트에 맞는 멀티 에이전트 아키텍처를 설계하고, 8가지 아키텍처 패턴과 오케스트레이터 템플릿을 활용합니다.
 
-**크로스 플랫폼** — macOS, Linux, Windows (PowerShell) 모두 지원합니다. Memory sync scheduler는 예외적으로 Unix 전용입니다. 자세한 내용은 [`COMPATIBILITY.md`](COMPATIBILITY.md#cross-platform-notes)를 확인하세요.
+**크로스 플랫폼** — macOS, Linux, Windows (PowerShell) 모두 지원합니다. 자세한 내용은 [`COMPATIBILITY.md`](COMPATIBILITY.md#cross-platform-notes)를 확인하세요.
 
 **필요할 때만 로드** — 규칙과 스킬은 현재 작업에 필요할 때만 로드되고, 자세한 레퍼런스는 요청할 때까지 `.claude/reference/`에 남아 있습니다. [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md)를 참조하세요.
 
@@ -70,7 +68,7 @@ common_harness를 설치하면 코딩 에이전트에 다음 기능이 적용됩
 
 ## 설치
 
-bootstrap은 고정해 둔 릴리스 태그를 클론하고, Claude Code CLI를 확인한 뒤, 글로벌 설정을 `~/.claude/`에 배포합니다. 선택하면 프로젝트 설정도 배포합니다. Codex CLI를 찾으면(또는 `--tools codex`를 주면) Codex 어댑터도 `~/.codex/`에 설치합니다.
+bootstrap은 고정해 둔 릴리스 태그를 클론하고, Claude Code CLI를 확인한 뒤, 글로벌 설정을 `~/.claude/`에 배포합니다. 선택하면 프로젝트 설정도 배포합니다. Codex CLI, Gemini CLI, Antigravity CLI(`agy`)를 찾거나 `--tools`로 지정하면 `~/.agents/`와 함께 해당 어댑터도 설치합니다.
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/kcenon/common_harness/main/bootstrap.sh | bash
@@ -90,7 +88,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 
 비대화형 설치, 비공개 포크, Git clone, Windows 참고 사항, Enterprise 설정, `CLAUDE.local.md`, 환경 변수는 [설치 안내](docs/guides/INSTALLATION.ko.md)에 있습니다.
 
-클론에서 `./scripts/install.sh --tools codex`를 실행하면 공유 트리를 `~/.agents/`에 설치하고 같은 명령 가드를 Codex CLI용으로 `~/.codex/`에 등록합니다(`--tools claude,codex`는 두 도구 모두 설치). `--tools`를 주지 않으면 머신에서 발견된 도구를 설치하므로, `PATH`에 Codex CLI가 있으면 이제 그 어댑터도 들어갑니다. 가드는 Codex의 `/hooks`에서 신뢰한 뒤부터 동작합니다. [docs/guides/CODEX.md](docs/guides/CODEX.md)를 참조하세요.
+클론에서 `./scripts/install.sh --tools codex,gemini,antigravity`를 실행하면 공유 트리를 `~/.agents/`에 설치하고 비-Claude 어댑터를 구성합니다(`--tools claude,codex,gemini,antigravity`로 모든 도구를 설치할 수 있으며 `agy`는 `antigravity`의 별칭입니다). `--tools`를 주지 않으면 `PATH`나 기존 manifest에서 발견된 도구를 자동 선택합니다. [docs/guides/CODEX.md](docs/guides/CODEX.md), [docs/guides/GEMINI.md](docs/guides/GEMINI.md), [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md)를 참조하세요.
 
 ---
 
@@ -101,16 +99,19 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | 설치, Enterprise·개인 설정, 고급 사용법 | [docs/guides/INSTALLATION.ko.md](docs/guides/INSTALLATION.ko.md) |
 | 저장소 구조 | [docs/guides/STRUCTURE.ko.md](docs/guides/STRUCTURE.ko.md) |
 | 자동 동작, 규칙, 스킬, 에이전트, MCP, 스크립트, Git hooks | [docs/guides/FEATURES.ko.md](docs/guides/FEATURES.ko.md) |
-| 사용 시나리오, FAQ, memory sync | [docs/guides/USE_CASES.ko.md](docs/guides/USE_CASES.ko.md) |
+| 사용 시나리오 및 FAQ | [docs/guides/USE_CASES.ko.md](docs/guides/USE_CASES.ko.md) |
 | Hooks 레퍼런스 | [HOOKS.md](HOOKS.md) |
-| Codex CLI 가드: 설치, 신뢰 단계, 설정 템플릿, 명령 규칙, 포트 비교 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Codex CLI 어댑터: 설치, 에이전트 역할, 설정 템플릿, 명령 규칙 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
+| Gemini CLI 어댑터: 설치, 서브에이전트, 설정 자동 병합 | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
+| Antigravity CLI (`agy`) 어댑터: 설치, 서브에이전트, 공존 | [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md) |
 | 사전 요구 사항과 호환성 | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | 설치기 내부 (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | 브랜치 모델과 릴리스 절차 | [docs/branching-strategy.md](docs/branching-strategy.md) |
 | 공식 기능과 커스텀 기능 구분 | [docs/CUSTOM_EXTENSIONS.md](docs/CUSTOM_EXTENSIONS.md) |
 | 컨텍스트 크기와 스킬별 소모 | [docs/TOKEN_OPTIMIZATION.md](docs/TOKEN_OPTIMIZATION.md), [docs/SKILL_TOKEN_REPORT.md](docs/SKILL_TOKEN_REPORT.md) |
-| Memory sync 운영과 위협 모델 | [docs/MEMORY_SYNC.md](docs/MEMORY_SYNC.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| 위협 모델 (네이티브 하드 경계, 샌드박스, 설치기 공급망) | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | README 규칙과 이를 검사하는 lint | [docs/contributing/README_POLICY.md](docs/contributing/README_POLICY.md) |
+| 문서 인덱스 | [docs/README.md](docs/README.md) |
 | 릴리스 기록 | [CHANGELOG.md](CHANGELOG.md) |
 
 ---

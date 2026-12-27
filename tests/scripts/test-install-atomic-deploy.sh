@@ -52,7 +52,7 @@ make_fixture() {
 
     mkdir -p \
         "$fixture/scripts/lib" \
-        "$fixture/global" "$fixture/adapters/claude/hooks" "$fixture/core/guards/lib" \
+        "$fixture/global" "$fixture/adapters/claude/hooks" \
         "$fixture/hooks/lib"
 
     cp "$REPO_ROOT/scripts/install.sh" "$fixture/scripts/install.sh"
@@ -74,13 +74,7 @@ JSON
 #!/bin/sh
 exit 0
 SH
-    for lib in tokenize-shell.sh timeout-wrapper.sh; do
-        cat > "$fixture/core/guards/lib/$lib" <<'SH'
-#!/bin/sh
-return 0 2>/dev/null || exit 0
-SH
-    done
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         cat > "$fixture/hooks/lib/$lib" <<'SH'
 #!/bin/sh
 return 0 2>/dev/null || exit 0
@@ -127,10 +121,10 @@ assert_true "settings.json published after successful hook deployment" \
     "grep -q '\"fixture\": \"bash\"' '$success_home/.claude/settings.json'"
 assert_true "top-level hook deployed executable" \
     "[ -x '$success_home/.claude/hooks/example.sh' ]"
-assert_true "hook lib deployed executable" \
-    "[ -x '$success_home/.claude/hooks/lib/tokenize-shell.sh' ]"
 assert_true "shared validator lib deployed executable" \
-    "[ -x '$success_home/.claude/hooks/lib/validate-traceability.sh' ]"
+    "[ -x '$success_home/.claude/hooks/lib/validate-commit-message.sh' ]"
+assert_true "shared validator language lib deployed executable" \
+    "[ -x '$success_home/.claude/hooks/lib/validate-language.sh' ]"
 if command -v jq >/dev/null 2>&1; then
     assert_true "staged settings receive agent language update" \
         "[ \"\$(jq -r '.language' '$success_home/.claude/settings.json')\" = 'english' ]"
@@ -163,7 +157,7 @@ assert_true "hook deployment failure reports blocked settings publication" \
 missing_lib_fixture="$WORK/missing-lib-fixture"
 missing_lib_home="$WORK/missing-lib-home"
 make_fixture "$missing_lib_fixture"
-rm -f "$missing_lib_fixture/core/guards/lib/tokenize-shell.sh"
+rm -f "$missing_lib_fixture/hooks/lib/validate-commit-message.sh"
 mkdir -p "$missing_lib_home/.claude"
 printf '%s\n' '{"sentinel":"missing-lib"}' > "$missing_lib_home/.claude/settings.json"
 

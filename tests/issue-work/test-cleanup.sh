@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for global/skills/_internal/issue-work/scripts/cleanup-workspace.sh
+# Test suite for core/skills/issue-work/scripts/cleanup-workspace.sh
 # Run: bash tests/issue-work/test-cleanup.sh
 #
 # Drives the resume-reconciliation + safe-cleanup stage
@@ -29,7 +29,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
 ROOT_DIR="$PWD"
-CLEANUP="$ROOT_DIR/global/skills/_internal/issue-work/scripts/cleanup-workspace.sh"
+CLEANUP="$ROOT_DIR/core/skills/issue-work/scripts/cleanup-workspace.sh"
 FAKE_SRC="$ROOT_DIR/tests/issue-work/fake-gh.sh"
 
 PASS=0

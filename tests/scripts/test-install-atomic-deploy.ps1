@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
     Regression test for scripts/install.ps1 settings/hooks atomic deployment (#813).
@@ -58,9 +58,8 @@ function New-Fixture {
     $scriptLib = Join-Path $scripts 'lib'
     $hooks = Join-Path $Path 'adapters' 'claude' 'hooks'
     $hooksLib = Join-Path $hooks 'lib'
-    $guardsLib = Join-Path $Path 'core' 'guards' 'lib'
     $sharedLib = Join-Path $Path 'hooks' 'lib'
-    New-Item -ItemType Directory -Path $scriptLib, (Join-Path $Path 'global'), $hooksLib, $guardsLib, $sharedLib -Force | Out-Null
+    New-Item -ItemType Directory -Path $scriptLib, (Join-Path $Path 'global'), $hooksLib, $sharedLib -Force | Out-Null
 
     Copy-Item -LiteralPath (Join-Path $RootDir 'scripts' 'install.ps1') -Destination $scripts -Force
     Copy-Item -LiteralPath (Join-Path $RootDir 'scripts' 'install-manifest.ps1') -Destination $scripts -Force
@@ -83,10 +82,7 @@ function New-Fixture {
     Set-Content -LiteralPath (Join-Path $hooks 'example.sh') -Value "#!/bin/sh`nexit 0`n" -NoNewline
 
     Set-Content -LiteralPath (Join-Path $hooksLib 'CommonHelpers.psm1') -Value '' -NoNewline
-    foreach ($name in @('tokenize-shell.sh', 'timeout-wrapper.sh')) {
-        Set-Content -LiteralPath (Join-Path $guardsLib $name) -Value "#!/bin/sh`nreturn 0 2>/dev/null || exit 0`n" -NoNewline
-    }
-    foreach ($name in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+    foreach ($name in @('validate-commit-message.sh', 'validate-language.sh')) {
         Set-Content -LiteralPath (Join-Path $sharedLib $name) -Value "#!/bin/sh`nreturn 0 2>/dev/null || exit 0`n" -NoNewline
     }
 }
@@ -163,11 +159,11 @@ try {
         'PowerShell hook deployed'
     Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'example.sh')) `
         'bash hook variant deployed'
-    Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'tokenize-shell.sh')) `
-        'hook lib deployed'
+    Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'validate-commit-message.sh')) `
+        'shared commit-message lib deployed'
     Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'CommonHelpers.psm1')) `
         'PowerShell hook module deployed'
-    Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'validate-traceability.sh')) `
+    Assert-True (Test-Path -LiteralPath (Join-Path $successClaude 'hooks' 'lib' 'validate-language.sh')) `
         'shared validator lib deployed'
     $settingsJson = Get-Content -Raw -LiteralPath (Join-Path $successClaude 'settings.json') | ConvertFrom-Json
     Assert-True ($settingsJson.language -eq 'english') 'staged settings receive agent language update'
@@ -197,7 +193,7 @@ try {
     $missingLibFixture = Join-Path $scratch 'missing-lib-fixture'
     $missingLibHome = Join-Path $scratch 'missing-lib-home'
     New-Fixture -Path $missingLibFixture
-    Remove-Item -LiteralPath (Join-Path $missingLibFixture 'core' 'guards' 'lib' 'tokenize-shell.sh') -Force
+    Remove-Item -LiteralPath (Join-Path $missingLibFixture 'hooks' 'lib' 'validate-commit-message.sh') -Force
     $missingLibClaude = Join-Path $missingLibHome '.claude'
     New-Item -ItemType Directory -Path $missingLibClaude -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $missingLibClaude 'settings.json') -Value '{"sentinel":"missing-lib"}' -NoNewline

@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 # Common Harness Backup Tool
 # =================================
@@ -109,13 +109,13 @@ if ($backupType -eq '1' -or $backupType -eq '3' -or $backupType -eq '5') {
     }
 
     # Hook scripts are not backed up (#1089). They are repository sources
-    # (adapters/claude/hooks, core/guards) that the installer copies; nothing
+    # (adapters/claude/hooks) that the installer copies; nothing
     # reads a global/hooks directory any more.
     $hooksDir = Join-Path $claudeHome 'hooks'
     if (Test-Path -LiteralPath $hooksDir -PathType Container) {
         Write-InfoMessage "Hook scripts are not backed up: they are installed from this repository."
         Write-Host "  An edited installed hook is reported by .\scripts\verify.ps1; put the edit into"
-        Write-Host "  adapters/claude/hooks/ or core/guards/ to keep it."
+        Write-Host "  adapters/claude/hooks/ to keep it."
     }
 }
 

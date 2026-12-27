@@ -9,13 +9,12 @@ on:
       - 'tests/**'
       - 'adapters/claude/hooks/**'
       - 'adapters/codex/**'
-      - 'core/guards/**'
+      - 'adapters/gemini/**'
+      - 'adapters/antigravity/**'
       - 'core/rules/**'
       - 'core/skills/**'
       - 'hooks/**'
       - 'tests/hooks/**'
-      - 'tests/hooks/fixtures/**'
-      - 'tests/batch_drift_benchmark/**'
       - 'plugin/**'
       - 'plugin-lite/**'
       - 'tests/plugin/**'
@@ -26,7 +25,6 @@ on:
       - 'scripts/install-manifest.sh'
       - 'scripts/install-manifest.ps1'
       - 'scripts/check-installer-pins.sh'
-      - 'tools/compare-codex-port.sh'
       - 'bootstrap.sh'
       - 'bootstrap.ps1'
       - '.github/workflows/*.yml'
@@ -92,43 +90,10 @@ jobs:
         # Linux (/tmp) and macOS (/tmp -> /private/tmp).
         run: bash tests/safe-rm-rf.sh
 
-      - name: Run hook JSON-escape smoke test (base)
-        # #567: dangerous-command-guard.sh must jq-escape its response reasons
-        # so adversarial strings cannot flip the decision field, and the plain
-        # allow path must stay silent on stdout (#715). Wired by #850.
-        run: bash tests/hook-json-escape.sh
-
-      - name: Run hook JSON-escape regression tests (group 1)
-        # #578: user-controlled reason/feedback/context strings must be
-        # jq-escaped by the group-1 hooks so adversarial characters cannot flip
-        # the decision field or break the JSON literal.
-        run: bash tests/hook-json-escape-group1.sh
-
-      - name: Run hook JSON-escape regression tests (group 2)
-        # #579: same escaping contract across the group-2 hooks.
-        run: bash tests/hook-json-escape-group2.sh
-
       - name: Run sonar-fix fixture integrity test
         # #639: every whitelisted SonarQube rule keeps a before/after fixture
         # pair that matches, byte-for-byte, its auto-fixable-rules.md pattern.
         run: bash tests/sonar-fix/test-fixtures.sh
-
-      - name: Run batch drift regression runner tests
-        # Offline unit tests for tests/batch_drift_regression/run-regression.sh
-        # (argument parsing, dry-run output, threshold loading, assertions).
-        run: bash tests/batch_drift_regression/test-run-regression.sh
-
-      - name: Run drift benchmark extractor tests
-        run: bash tests/batch_drift_benchmark/test-extractors.sh
-
-      - name: Run scratch repo seeding tests
-        run: bash tests/batch_drift_benchmark/test-seed-scratch-repo.sh
-
-      - name: Run aggregator tests
-        run: bash tests/batch_drift_benchmark/test-aggregate-results.sh
-
-      - name: Run benchmark orchestrator tests
-        run: bash tests/batch_drift_benchmark/test-run-benchmark.sh
 
       - name: Run plugin standalone regression tests
         # Validates plugin/hooks/hooks.json inline guards when no probe
@@ -290,28 +255,32 @@ jobs:
         # (-CodexOnly). The Windows job below runs it natively.
         run: pwsh -NoProfile -File tests/scripts/test-install-codex.ps1
 
+      - name: Run Gemini target installer test
+        # #1124: install.sh --tools gemini and verify.sh --tools gemini in a
+        # scratch HOME; ~/.claude, user settings.json and GEMINI.md stay intact.
+        run: bash tests/scripts/test-install-gemini.sh
+
+      - name: Run Gemini target installer test (PowerShell)
+        # #1124: PowerShell counterpart for install.ps1 -Tools gemini and
+        # verify.ps1 -Tools gemini. The Windows job below runs it natively.
+        run: pwsh -NoProfile -File tests/scripts/test-install-gemini.ps1
+
+      - name: Run Antigravity target installer test
+        # #1147: install.sh --tools antigravity (and agy alias) and
+        # verify.sh in a scratch HOME; hooks.json, config.json and ~/.gemini
+        # stay intact.
+        run: bash tests/scripts/test-install-antigravity.sh
+
+      - name: Run Antigravity target installer test (PowerShell)
+        # #1147: PowerShell counterpart for install.ps1 -Tools antigravity and
+        # verify.ps1. The Windows job below runs it natively.
+        run: pwsh -NoProfile -File tests/scripts/test-install-antigravity.ps1
+
       - name: Run Codex config template and rules grammar test
         # #1078: the config.toml templates parse as TOML with documented keys
         # only, and rules/default.rules is prefix_rule() calls whose examples
         # match as declared. Needs Python 3.11+ (tomllib) or tomli.
         run: python3 tests/scripts/test_codex_config.py
-
-      - name: Run Codex command rules test
-        # #1078: every command rules/default.rules forbids is blocked by the
-        # core guards through the Codex entry. The codex execpolicy cases print
-        # "codex not found: not run" here, where Codex is not installed.
-        run: bash tests/scripts/test-codex-rules.sh
-
-      - name: Run Codex command rules test (PowerShell)
-        # Same contract for the PowerShell entry. The Windows job below runs it
-        # natively.
-        run: pwsh -NoProfile -File tests/scripts/test-codex-rules.ps1
-
-      - name: Run Codex port comparison tool test
-        # #1078: tools/compare-codex-port.sh against a fake port with a
-        # difference in each direction; without a port it says the comparison
-        # was not run.
-        run: bash tests/scripts/test-compare-codex-port.sh
 
       - name: Run tool selection installer test
         # #1083: --tools, the default from the tools found, the shared tree
@@ -335,33 +304,12 @@ jobs:
         # natively.
         run: pwsh -NoProfile -File tests/scripts/test-clean-install.ps1
 
-      - name: Run guard ask mode installer test
-        # #1094: install.sh --guard-ask-mode, bootstrap.sh and verify.sh in a
-        # scratch HOME; nothing changes unless the mode is asked for.
-        run: bash tests/scripts/test-install-guard-ask-mode.sh
-
-      - name: Run guard ask mode installer test (PowerShell)
-        # Same contract for install.ps1 (INSTALL_GUARD_ASK_MODE) and verify.ps1.
-        # The Windows job below runs it natively.
-        run: pwsh -NoProfile -File tests/scripts/test-install-guard-ask-mode.ps1
-
       - name: Run backup hook-script test
         # #1089: backup.sh and backup.ps1 copy no installed hook script into
         # the repository and say where an edited hook belongs.
         run: |
           bash tests/scripts/test-backup-hooks.sh
           pwsh -NoProfile -File tests/scripts/test-backup-hooks.ps1
-
-      - name: Run install_memory_sync hook installer test
-        # Proves scripts/install.sh runs the memory repo's install-hooks.sh
-        # and warns when the clone has none (#959).
-        run: bash tests/scripts/test-install-memory-sync-hooks.sh
-
-      - name: Run memory script deployment test
-        # Proves a global install deploys the memory sync scripts and the
-        # validators memory-write-guard.sh needs, so the guard denies a secret
-        # instead of failing open (#958).
-        run: bash tests/scripts/test-install-deploys-memory-scripts.sh
 
       - name: Run hook-wiring parity test (settings.json <-> settings.windows.json)
         # Catches dormant guards: a .ps1 hook present in adapters/claude/hooks/ but not
@@ -415,10 +363,15 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-codex.ps1
 
-      - name: Run Codex command rules test on native Windows
-        # #1078: the Windows guards block every command the rules forbid.
+      - name: Run Gemini target installer test on native Windows
+        # #1124: native Windows coverage for install.ps1 -Tools gemini.
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-codex-rules.ps1
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-gemini.ps1
+
+      - name: Run Antigravity target installer test on native Windows
+        # #1147: native Windows coverage for install.ps1 -Tools antigravity.
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-antigravity.ps1
 
       - name: Run tool selection installer test on native Windows
         # #1083: verify.ps1 compares the Windows settings profile only here, so
@@ -431,12 +384,6 @@ jobs:
         # this is the job where the clean install must end with verify at 0.
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-clean-install.ps1
-
-      - name: Run guard ask mode installer test on native Windows
-        # #1094: verify.ps1 compares the Windows settings profile only here, so
-        # this is the job that proves an auto install is in sync.
-        shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-guard-ask-mode.ps1
 
       - name: Run CLAUDE.local.md installer test on native Windows
         # #1064: a reinstall does not put a removed CLAUDE.local.md back.
@@ -487,7 +434,7 @@ jobs:
             fi
           done < <(git ls-files '*.sh')
           # Strict loop: hook + benchmark scripts held to the stricter warning bar.
-          for script in adapters/claude/hooks/*.sh adapters/codex/hooks/*.sh core/guards/*.sh tests/batch_drift_benchmark/*.sh; do
+          for script in adapters/claude/hooks/*.sh; do
             echo "Checking (warning) $script..."
             if ! shellcheck -S warning -e SC2086 "$script"; then
               failed=1

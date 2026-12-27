@@ -89,8 +89,7 @@ main ← develop ← feature/*
 6. **Recreate `develop` from `main`** to synchronize histories.
 
    **Automated path (preferred).** The `post-release-develop-reset` workflow
-   (`.github/workflows/post-release-develop-reset.yml`) runs on every push to
-   `main` and performs the reset server-side. No manual action required when
+   (`.github/workflows/post-release-develop-reset.yml`) runs when a release PR (`develop` or `release/*` -> `main`) is merged (or via `workflow_dispatch`) and performs the reset server-side, refusing to delete `develop` if its tree differs from `main`. No manual action required when
    the release PR is squash-merged through the normal flow.
 
    **Manual path (fallback).** When the workflow is disabled, failed, or you
@@ -141,7 +140,7 @@ main ← develop ← feature/*
 |-------|---------------|
 | Pull request to `main` | Yes — full validation (skills, hooks, shellcheck) |
 | Pull request to `develop` | Yes — full validation when workflow path filters match |
-| Push to any branch | No (a push to `main` runs only `post-release-develop-reset.yml`) |
+| Push to any branch | No (`post-release-develop-reset.yml` triggers only on merged release PRs to `main` or `workflow_dispatch`) |
 | Tag push (`v*`) | No (releases are created manually) |
 | Schedule | `check-anthropic-installer.yml` weekly; `batch-drift-regression.yml` and `validate-memory.yml` nightly |
 
@@ -159,7 +158,7 @@ executes it or a reviewed reason is added to the manual-only exception file.
 |----------|-------------------|-------------|
 | `validate-skills.yml` | SKILL.md frontmatter/schema, references, doc index, README parity | Skill trees, schema/reference scripts, docs index files |
 | `validate-hooks.yml` | Hook behavior, settings parity, installer regressions, `tests/scripts` CI wiring, plugin smoke tests, shellcheck | Hook trees, settings profiles, installer/bootstrap scripts, workflows, all `tests/scripts/test-*` files |
-| `validate-hooks-doc.yml` | `HOOKS.md` matches what `scripts/gen-hooks-md.sh` generates | `adapters/claude/hooks/`, `core/guards/`, `HOOKS.md` |
+| `validate-hooks-doc.yml` | `HOOKS.md` reflects active hook registrations | `adapters/claude/hooks/`, `HOOKS.md` |
 | `validate-rule-frontmatter.yml` | Rule frontmatter contract of `project/.claude/rules/` | `core/rules/`, `adapters/claude/rules/`, `project/.claude/rules/` |
 | `validate-memory.yml` | Memory sync scripts and tests | `scripts/memory*`, `tests/memory/`, memory hooks |
 | `doc-audit.yml` | README evidence lint | READMEs, `docs/`, `VERSION_MAP.yml`, workflows |
@@ -204,7 +203,7 @@ are covered in addition to the Linux/macOS `pwsh` matrix.
 |-------|------|-------|
 | GitHub branch protection | Server-side | Blocks direct push to `main` and `develop` |
 | `pre-push` git hook | Client-side | Blocks direct push to `main` and `develop` locally |
-| `dangerous-command-guard.sh` PreToolUse hook | Client-side | Denies a Claude-driven `git push` whose target is `main`, `master` or `develop`, including a refspec-less push that resolves to one of them. The PR-target check that used to run here was removed in #964; `validate-pr-target.yml` below is the gate. |
+| `permissions.deny` `Bash(...)` rules (`global/settings*.json`) | Client-side | Natively denies `rm -rf /`, `rm -rf ~`, `chmod 777`, `gh repo delete`, and `git push origin main/master/develop` |
 | `validate-pr-target.yml` workflow | Server-side | Auto-closes PRs targeting `main` from non-`develop`, non-`release/*` branches |
 | Squash merge only | Server-side | Only squash merge allowed in GitHub settings |
 | Auto-delete branches | Server-side | Cleans up feature branches after PR merge |

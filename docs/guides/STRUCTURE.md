@@ -19,15 +19,7 @@ claude_config_backup/
 │   ├── instructions/           # Always-on instructions: global.md.tmpl, project.md.tmpl and their English renders (#1079)
 │   ├── skills/                 # Shared skills, one directory per skill (#1080)
 │   ├── agents/                 # One role file per agent: name, description, writes, instructions (#1081)
-│   ├── rules/                  # Rules read on demand, with paths:, and reference/ documents (#1082)
-│   └── guards/                 # Command guards: a command string in, allow/block/ask + reason out (#1077)
-│       ├── dangerous-command-guard.sh/.ps1
-│       ├── merge-gate-guard.sh/.ps1
-│       ├── bash-sensitive-read-guard.ps1   # Windows-only
-│       ├── shell-env-secret-guard.ps1      # Windows-only
-│       └── lib/               # Libraries the bash guards source
-│           ├── timeout-wrapper.sh
-│           └── tokenize-shell.sh
+│   └── rules/                  # Rules read on demand, with paths:, and reference/ documents (#1082)
 │
 ├── adapters/                    # One adapter per tool (epic #1074)
 │   ├── claude/
@@ -35,20 +27,22 @@ claude_config_backup/
 │   │   ├── rules/              # Rules only Claude Code reads (communication, environment, session-resume)
 │   │   ├── skills/             # Claude Code-only skills and the Claude Code parts of split shared skills (#1080)
 │   │   └── hooks/              # Claude Code hooks, installed to ~/.claude/hooks/ — authoritative catalog: HOOKS.md
-│   │       ├── *.sh/.ps1      # Entries: read the payload, run the core guard, answer in Claude Code JSON
+│   │       ├── prune-permission-rules.sh/.ps1
 │   │       └── lib/
 │   │           └── CommonHelpers.psm1  # PowerShell shared module
-│   └── codex/
-│       ├── agents/             # Generated Codex agent files (<name>.toml); do not edit
-│       ├── config/             # config.toml templates (POSIX, Windows); see docs/guides/CODEX.md
-│       ├── rules/              # Codex command rules (default.rules)
-│       └── hooks/              # Codex entry for the core guards (#1078); see docs/guides/CODEX.md
+│   ├── codex/
+│   │   ├── agents/             # Generated Codex agent files (<name>.toml); do not edit
+│   │   ├── config/             # config.toml templates (POSIX, Windows); see docs/guides/CODEX.md
+│   │   └── rules/              # Codex command rules (default.rules)
+│   ├── gemini/
+│   │   └── agents/             # Generated Gemini CLI agent files (<name>.md); do not edit
+│   └── antigravity/
+│       └── agents/             # Generated Antigravity CLI subagent files (<name>/agent.md); do not edit
 │
 ├── tools/                       # Build scripts (epic #1074)
-│   ├── gen_agents.py           # Writes project/.claude/agents/ and adapters/codex/agents/ from core/agents/
+│   ├── gen_agents.py           # Writes project/.claude/agents/, adapters/codex/agents/, adapters/gemini/agents/, and adapters/antigravity/agents/
 │   ├── gen_rules.py            # Writes project/.claude/rules/, project/.claude/reference/ and the routing table from core/rules/
-│   ├── gen_skills.py           # Writes global/skills/_internal/ and project/.claude/skills/ from core/skills/ and adapters/claude/skills/
-│   └── compare-codex-port.sh   # Compares the guards of a hand-made Codex port with core/guards/ (#1078)
+│   └── gen_skills.py           # Writes global/skills/_internal/ and project/.claude/skills/ from core/skills/ and adapters/claude/skills/
 │
 ├── global/                      # Global settings backup (~/.claude/)
 │   ├── CLAUDE.md               # Main configuration file
@@ -87,11 +81,11 @@ claude_config_backup/
 │
 ├── project/                     # Project settings backup
 │   ├── CLAUDE.md               # Project main configuration
+│   ├── AGENTS.md               # Rendered project instructions & routing table
 │   ├── CLAUDE.local.md.template # Local settings template (not committed)
 │   ├── VERSION_HISTORY.md      # Project config version history
 │   ├── .mcp.json               # MCP server configuration template
 │   ├── .mcp.json.example       # MCP configuration example
-│   ├── claude-guidelines/      # Standalone guidelines (no .claude dependency)
 │   └── .claude/
 │       ├── settings.json       # Permission overrides (no hooks)
 │       ├── settings.local.json.template  # Local settings template
@@ -231,7 +225,7 @@ claude_config_backup/
 
 ## Target Layout
 
-The tree above is the layout today. Epic #1074 (done) moved the sources to a tool-neutral tree under `core/` (instructions, rules, skills, agents, guards) with one adapter per tool under `adapters/`; the build scripts are under `tools/`, and the install and verify scripts stay under `scripts/`. The command guards are in `core/guards/` and the Claude Code hooks in `adapters/claude/hooks/` (#1077), which replace `global/hooks/`; the installed paths under `~/.claude/hooks/` did not change. The agent roles are written once in `core/agents/` (#1081): edit a role there and its Claude Code settings in `adapters/claude/agents/`, then run `python3 tools/gen_agents.py`, which writes `project/.claude/agents/` and `adapters/codex/agents/`. The instructions, the rules and the skills are described in the sections below. Generated files are not edited by hand: CI fails when one differs from what its script writes.
+The tree above is the layout today. Epic #1074 (done) moved the sources to a tool-neutral tree under `core/` (instructions, rules, skills, agents) with one adapter per tool under `adapters/`; the build scripts are under `tools/`, and the install and verify scripts stay under `scripts/`. Legacy command guard hooks in `core/guards/` were retired in `#1146` in favor of native boundaries (`permissions.deny`, sandbox, Codex `rules/default.rules`, Git hooks), leaving lifecycle hooks under `adapters/claude/hooks/` (`prune-permission-rules.{sh,ps1}`). The agent roles are written once in `core/agents/` (#1081): edit a role there and its Claude Code settings in `adapters/claude/agents/`, then run `python3 tools/gen_agents.py`, which writes `project/.claude/agents/`, `adapters/codex/agents/`, `adapters/gemini/agents/`, and `adapters/antigravity/agents/`. The instructions, the rules and the skills are described in the sections below. Generated files are not edited by hand: CI fails when one differs from what its script writes.
 
 [docs/design/tool-neutral-layout.md](../design/tool-neutral-layout.md) holds the target tree, the installed locations per tool, the order of the stages, and the tool facts each choice rests on, with what is not verified yet.
 

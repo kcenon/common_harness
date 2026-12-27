@@ -17,7 +17,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
 
-RULES_DOC="global/skills/_internal/sonar-fix/reference/auto-fixable-rules.md"
+RULES_DOC="core/skills/sonar-fix/reference/auto-fixable-rules.md"
 FIX="tests/sonar-fix/fixtures"
 PASS=0
 FAIL=0

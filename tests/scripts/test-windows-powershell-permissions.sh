@@ -162,8 +162,6 @@ if perms.get("disableBypassPermissionsMode") != "disable":
     errors.append("disableBypassPermissionsMode must remain disable")
 if perms.get("disableAutoMode") != "disable":
     errors.append("disableAutoMode must remain disable")
-if settings.get("skipDangerousModePermissionPrompt") is not True:
-    errors.append("skipDangerousModePermissionPrompt must remain true")
 
 if errors:
     print("FAIL: Windows PowerShell permissions policy drift")

@@ -95,7 +95,6 @@ echo ""
 echo "[Test 3: invalid message rejected (existing exit 0 cannot bypass new validators)]"
 mkdir -p "$TARGET/lib"
 cp hooks/lib/validate-commit-message.sh "$TARGET/lib/" 2>/dev/null || true
-[[ -f hooks/lib/validate-traceability.sh ]] && cp hooks/lib/validate-traceability.sh "$TARGET/lib/" 2>/dev/null || true
 
 INVALID_MSG="$TMP/invalid-commit"
 # Invalid Conventional Commits type — rejected by validate-commit-message.sh.

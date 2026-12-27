@@ -38,8 +38,7 @@ $env:FORCE_MODE = '1'; irm https://raw.githubusercontent.com/kcenon/common_harne
 ```
 
 인식되는 오버라이드: `INSTALL_TOOLS`, `INSTALL_TYPE`, `PROJECT_DIR`, `INSTALL_NPM`, `OVERWRITE`,
-`AGENT_LANGUAGE`, `CONTENT_LANGUAGE`, `INSTALL_GUARD_ASK_MODE`(`ask`, `resolve`, `auto`;
-[HOOKS.md](../../HOOKS.md#guard-ask-mode) 참고). PowerShell은 Bash의 `--yes`와 같은
+`AGENT_LANGUAGE`, `CONTENT_LANGUAGE`. PowerShell은 Bash의 `--yes`와 같은
 기본값 강제 무인 경로로 `FORCE_MODE=1`도 인식합니다. `curl | bash`로
 대화형 실행 시, bootstrap은 스크립트 본문 대신 `/dev/tty`에서 응답을 읽습니다.
 
@@ -276,7 +275,7 @@ cp -r ~/project/.claude ~/claude_config_backup/project/
 # bootstrap.sh 사용 시
 GITHUB_USER=your-username \
 GITHUB_REPO=your-repo \
-GITHUB_REF=v1.18.0 \
+GITHUB_REF=v1.19.0 \
 INSTALL_DIR=~/my-common_harness \
 bash -c "$(curl -sSL https://raw.githubusercontent.com/kcenon/common_harness/main/bootstrap.sh)"
 ```
@@ -285,7 +284,7 @@ bash -c "$(curl -sSL https://raw.githubusercontent.com/kcenon/common_harness/mai
 |------|--------|------|
 | `GITHUB_USER` | `kcenon` | 저장소를 소유한 GitHub user/org |
 | `GITHUB_REPO` | `common_harness` | 저장소 이름 |
-| `GITHUB_REF` | 최신 release tag (예: `v1.18.0`) | clone할 tag, branch, commit. tag pinning은 SLSA-aligned supply-chain hardening으로 설치를 재현 가능하게 하고 `main`의 일시적 손상에 덜 취약하게 만듭니다. 개발 테스트에만 `develop`으로 override하세요. |
+| `GITHUB_REF` | 최신 release tag (예: `v1.19.0`) | clone할 tag, branch, commit. tag pinning은 SLSA-aligned supply-chain hardening으로 설치를 재현 가능하게 하고 `main`의 일시적 손상에 덜 취약하게 만듭니다. 개발 테스트에만 `develop`으로 override하세요. |
 | `INSTALL_DIR` | `~/claude_config_backup` | 저장소를 clone할 위치 |
 
 > **Deprecated**: `GITHUB_BRANCH`는 `GITHUB_REF`의 한 release alias로 보존되며, 설정 시 stderr deprecation warning을 출력합니다. 다음 major release 전 `GITHUB_REF`로 이전하세요.

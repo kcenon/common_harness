@@ -5,9 +5,9 @@
 # chosen tool's adapter on top of it, verify reports per tool, and one tool
 # can be uninstalled without touching ~/.agents or the other tool.
 #
-# PATH is a copy of the caller's PATH without claude, codex (and, where a case
-# says so, jq), plus the fake commands a case puts in front, so what "found on
-# this machine" means does not depend on the machine running the test.
+# PATH is a copy of the caller's PATH without claude and codex, plus the fake
+# commands a case puts in front, so what "found on this machine" means does
+# not depend on the machine running the test.
 #
 # Each case names the defect it catches.
 #
@@ -46,14 +46,14 @@ mirror_path() {
         done
     done
 }
-mirror_path "$WORK/sys" claude codex
-mirror_path "$WORK/sys-nojq" claude codex jq
+mirror_path "$WORK/sys" claude codex gemini agy
 
-mkdir -p "$WORK/claude-bin" "$WORK/codex-bin"
+mkdir -p "$WORK/claude-bin" "$WORK/codex-bin" "$WORK/agy-bin"
 printf '#!/bin/sh\necho "claude test"\n' > "$WORK/claude-bin/claude"
 printf '#!/bin/sh\necho "codex test"\n' > "$WORK/codex-bin/codex"
+printf '#!/bin/sh\necho "agy test"\n' > "$WORK/agy-bin/agy"
 printf '#!/bin/sh\nexit 0\n' > "$WORK/claude-bin/npm"
-chmod +x "$WORK/claude-bin/claude" "$WORK/codex-bin/codex" "$WORK/claude-bin/npm"
+chmod +x "$WORK/claude-bin/claude" "$WORK/codex-bin/codex" "$WORK/agy-bin/agy" "$WORK/claude-bin/npm"
 
 new_home() {
     local h="$WORK/$1 home"
@@ -70,7 +70,7 @@ run_install() {
     local h="$1"
     shift
     RC=0
-    env -u CODEX_HOME -u INSTALL_TOOLS -u INSTALL_CODEX -u UNINSTALL_TOOL -u INSTALL_TYPE -u CONTENT_LANGUAGE \
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME -u INSTALL_TOOLS -u INSTALL_CODEX -u UNINSTALL_TOOL -u INSTALL_TYPE -u CONTENT_LANGUAGE \
         HOME="$h" USERPROFILE="$h" PATH="$TPATH" $LANG_ENV \
         AGENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
         bash "$REPO_ROOT/scripts/install.sh" "$@" < /dev/null > "$OUT" 2>&1 || RC=$?
@@ -81,7 +81,7 @@ run_verify() {
     local h="$1"
     shift
     VRC=0
-    env -u CODEX_HOME HOME="$h" PATH="$TPATH" bash "$REPO_ROOT/scripts/verify.sh" "$@" > "$OUT" 2>&1 || VRC=$?
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME HOME="$h" PATH="$TPATH" bash "$REPO_ROOT/scripts/verify.sh" "$@" > "$OUT" 2>&1 || VRC=$?
 }
 
 if command -v sha256sum > /dev/null 2>&1; then HASH=(sha256sum); else HASH=(shasum -a 256); fi
@@ -108,7 +108,7 @@ echo "=== Tool list and detection (install-prompts.sh) ==="
     # order, or twice.
     [ "$(normalize_install_tools ' Codex,claude,codex')" = "claude,codex" ] && echo ok1
     # Defect: a misspelt tool installs nothing and says nothing.
-    normalize_install_tools "claude,gemini" > /dev/null 2>&1 || echo ok2
+    normalize_install_tools "claude,unknown-tool" > /dev/null 2>&1 || echo ok2
     normalize_install_tools "," > /dev/null 2>&1 || echo ok3
     # Defect: the default is not "the tools found", or not Claude Code when
     # none is found.
@@ -127,6 +127,12 @@ echo "=== Tool list and detection (install-prompts.sh) ==="
     # Code, although the install type is a Claude Code choice.
     HOME="$WORK" PATH="$WORK/codex-bin:$WORK/sys" resolve_install_tools "" "" "1" \
         && [ "$INSTALL_TOOLS" = "claude,codex" ] && [ "$INSTALL_TOOLS_SOURCE" = detected ] && echo ok11
+    # Defect: agy alias is not normalized to antigravity, or agy/manifest
+    # detection fails.
+    [ "$(normalize_install_tools 'AGY, codex')" = "codex,antigravity" ] && echo ok12
+    [ "$(HOME="$WORK" PATH="$WORK/agy-bin:$WORK/sys" detect_install_tools)" = "antigravity" ] && echo ok13
+    mkdir -p "$H/.gemini/config" && echo '{}' > "$H/.gemini/config/.install-manifest-agy.json"
+    [ "$(HOME="$H" PATH="$WORK/sys" detect_install_tools)" = "codex,antigravity" ] && echo ok14
 ) > "$WORK/unit" 2>&1
 UNIT_LABELS=(
     "a list in any order and case comes out claude,codex, each once"
@@ -140,6 +146,9 @@ UNIT_LABELS=(
     "INSTALL_CODEX=only is codex"
     "--tools wins over INSTALL_CODEX"
     "an install type adds claude to a detected codex"
+    "agy alias normalizes to antigravity in canonical order"
+    "only agy on PATH: antigravity"
+    "antigravity manifest counts as found"
 )
 for i in "${!UNIT_LABELS[@]}"; do
     check "${UNIT_LABELS[$i]}" "grep -qx 'ok$((i + 1))' '$WORK/unit'"
@@ -230,7 +239,7 @@ check "--uninstall codex exits 0" "[ '$RC' = 0 ]" || show_out
 # Defect: the uninstall leaves the adapter's files, or deletes a file the user
 # edited or one it never wrote.
 check "the Codex adapter's files are gone" \
-    "[ ! -e '$HD/.codex/hooks' ] && [ ! -e '$HD/.codex/hooks.json' ] && [ ! -e '$HD/.codex/AGENTS.md' ] && [ ! -e '$HD/.codex/agents/code-reviewer.toml' ]"
+    "[ ! -e '$HD/.codex/rules/default.rules' ] && [ ! -e '$HD/.codex/AGENTS.md' ] && [ ! -e '$HD/.codex/agents/code-reviewer.toml' ]"
 check "an edited Codex file is kept and reported" \
     "grep -q '# mine' '$HD/.codex/agents/analyst.toml' && grep -q 'Kept (edited since the install): agents/analyst.toml' '$OUT'"
 check "config.toml is kept" "[ \"\$(cat '$HD/.codex/config.toml')\" = 'model = \"keep\"' ]"
@@ -259,7 +268,7 @@ check "~/.codex is untouched" "digest '$HE/.codex' | cmp -s - '$WORK/codex-e'"
 run_verify "$HE"
 check "verify (tools found: codex) still passes" "[ '$VRC' = 0 ] && grep -q 'Tools: codex' '$OUT'"
 # Defect: an unknown tool name removes something.
-run_install "$HE" --uninstall gemini
+run_install "$HE" --uninstall unknown-tool
 check "--uninstall of an unknown tool fails and removes nothing" \
     "[ '$RC' != 0 ] && digest '$HE/.codex' | cmp -s - '$WORK/codex-e'"
 
@@ -271,29 +280,17 @@ HF="$(new_home found-codex)"
 TPATH="$WORK/codex-bin:$WORK/sys"
 run_install "$HF" --yes
 check "only Codex found: the shared tree and the Codex adapter, no ~/.claude" \
-    "[ '$RC' = 0 ] && [ -f '$HF/.codex/hooks.json' ] && [ -f '$HF/.agents/instructions.md' ] && [ ! -e '$HF/.claude' ] && grep -q 'Tools: codex (found on this machine' '$OUT'"
+    "[ '$RC' = 0 ] && [ -f '$HF/.codex/AGENTS.md' ] && [ -f '$HF/.codex/rules/default.rules' ] && [ -f '$HF/.agents/instructions.md' ] && [ ! -e '$HF/.claude' ] && grep -q 'Tools: codex (found on this machine' '$OUT'"
 HG="$(new_home found-both)"
 TPATH="$WORK/claude-bin:$WORK/codex-bin:$WORK/sys"
 run_install "$HG" --type 1 --yes
-check "both found: both installed" "[ '$RC' = 0 ] && [ -f '$HG/.codex/hooks.json' ] && [ -f '$HG/.claude/CLAUDE.md' ]"
+check "both found: both installed" "[ '$RC' = 0 ] && [ -f '$HG/.codex/AGENTS.md' ] && [ -f '$HG/.codex/rules/default.rules' ] && [ -f '$HG/.claude/CLAUDE.md' ]"
 # Defect: install.sh ignores INSTALL_TOOLS, so an unattended install that
 # names its tools gets the detected ones instead.
 HJ="$(new_home env-tools)"
 LANG_ENV="CONTENT_LANGUAGE=english INSTALL_TOOLS=claude" run_install "$HJ" --type 1 --yes
 check "INSTALL_TOOLS=claude wins over a Codex found on the machine" \
     "[ '$RC' = 0 ] && [ -f '$HJ/.claude/CLAUDE.md' ] && [ ! -e '$HJ/.codex' ]"
-# Defect: a Codex found on a machine without jq makes an unattended install
-# fail that worked before, or an explicit Codex install without jq writes a
-# half install.
-HH="$(new_home nojq)"
-TPATH="$WORK/claude-bin:$WORK/codex-bin:$WORK/sys-nojq"
-run_install "$HH" --type 1 --yes
-check "Codex found without jq: Claude Code installs, Codex is skipped with a warning" \
-    "[ '$RC' = 0 ] && [ -f '$HH/.claude/CLAUDE.md' ] && [ ! -e '$HH/.codex' ] && grep -q 'jq is missing' '$OUT'"
-HI="$(new_home nojq-explicit)"
-run_install "$HI" --tools codex
-check "--tools codex without jq fails before writing anything" \
-    "[ '$RC' != 0 ] && [ -z \"\$(ls -A '$HI' | grep -v '^Library$')\" ]"
 TPATH="$WORK/claude-bin:$WORK/sys"
 
 echo ""

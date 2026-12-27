@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-# Test suite for global/skills/_internal/issue-work/scripts/cleanup-workspace.ps1
+# Test suite for core/skills/issue-work/scripts/cleanup-workspace.ps1
 # Run: pwsh -NoProfile -File tests/issue-work/test-cleanup.ps1
 #
 # PowerShell parity suite for tests/issue-work/test-cleanup.sh. Drives the same
@@ -43,7 +43,7 @@
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Cleanup = Join-Path $RootDir 'global/skills/_internal/issue-work/scripts/cleanup-workspace.ps1'
+$Cleanup = Join-Path $RootDir 'core/skills/issue-work/scripts/cleanup-workspace.ps1'
 $FakeGh = Join-Path $RootDir 'tests/issue-work/fake-gh.ps1'
 
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("iw-cleanup-test-" + [guid]::NewGuid().ToString('N'))

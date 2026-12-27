@@ -60,4 +60,4 @@ Each run prints the tool version, the operating system, the date, the temporary 
 
 - Check 8, second half: a hook whose script changes after it was trusted. Trust is given only in the interactive `/hooks` browser and is stored in the user's Codex home. To run it by hand: register `hooks/exit2-reason.sh` in `~/.codex/hooks.json` with an absolute path to a copy of the script, trust it in `/hooks`, confirm that it blocks, change the copy, and see whether the next session runs it, skips it or asks for review. Remove the entry afterwards.
 - Windows. The fixtures are POSIX shell and were run on macOS only.
-- Gemini CLI. No adapter is built for it in the epic.
+- Gemini CLI (`tests/cross-tool/run-gemini.sh`) and Antigravity CLI (`tests/cross-tool/run-agy.sh`): runners and fixtures are present for manual live verification against signed-in `gemini` and `agy` binaries; live runs have not yet been recorded in `docs/design/tool-neutral-layout.md` or `docs/design/antigravity-adapter.md`.

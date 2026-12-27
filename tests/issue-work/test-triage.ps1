@@ -1,4 +1,4 @@
-# Test suite for global/skills/_internal/issue-work/scripts/triage.ps1
+# Test suite for core/skills/issue-work/scripts/triage.ps1
 # Run: pwsh -NoProfile -File tests/issue-work/test-triage.ps1
 #
 # PowerShell parity suite for tests/issue-work/test-triage.sh: the same unit
@@ -50,9 +50,9 @@
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Triage = Join-Path $RootDir 'global/skills/_internal/issue-work/scripts/triage.ps1'
+$Triage = Join-Path $RootDir 'core/skills/issue-work/scripts/triage.ps1'
 $FakeGh = Join-Path $RootDir 'tests/issue-work/fake-gh.ps1'
-$BatchModeDoc = Join-Path $RootDir 'global/skills/_internal/issue-work/reference/batch-mode.md'
+$BatchModeDoc = Join-Path $RootDir 'core/skills/issue-work/reference/batch-mode.md'
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("triage-test-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $Work | Out-Null
 

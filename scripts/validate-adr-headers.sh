@@ -30,7 +30,7 @@ if [[ $# -gt 0 ]]; then
     files=("$@")
 else
     shopt -s nullglob
-    files=(docs/design/*.md docs/tier2-benchmark-results.md docs/batch-drift-regression.md)
+    files=(docs/design/*.md docs/tier2-benchmark-results.md)
     shopt -u nullglob
 fi
 

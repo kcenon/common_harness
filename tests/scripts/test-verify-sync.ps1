@@ -65,39 +65,24 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'instructions' 'global.md') -Destination (Join-Path $agentsHome 'instructions.md')
     # The rule files the shared instructions name (#1082).
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'rules') -Destination (Join-Path $agentsHome 'rules') -Recurse
-    # The shared skills of each scope (#1080): those with a Claude Code copy
-    # under global/skills/_internal/ go to ~/.agents/skills/, those under
-    # project/.claude/skills/ to the project .agents/skills/.
-    function Copy-SharedSkills([string]$ClaudeCopy, [string]$Dest) {
+    . (Join-Path $repoRoot 'scripts' 'lib' 'shared-rules.ps1')
+    . (Join-Path $repoRoot 'scripts' 'lib' 'shared-skills.ps1')
+    function Copy-SharedSkills([string]$Scope, [string]$Dest) {
         New-Item -ItemType Directory -Path $Dest -Force | Out-Null
-        foreach ($dir in (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'skills') -Directory)) {
-            if (Test-Path -LiteralPath (Join-Path $ClaudeCopy $dir.Name 'SKILL.md') -PathType Leaf) {
-                Copy-Item -LiteralPath $dir.FullName -Destination (Join-Path $Dest $dir.Name) -Recurse
-            }
+        foreach ($name in @(Get-SharedSkillNames -RepoDir $repoRoot -Scope $Scope)) {
+            Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'skills' $name) -Destination (Join-Path $Dest $name) -Recurse
         }
     }
-    Copy-SharedSkills (Join-Path $repoRoot 'global' 'skills' '_internal') (Join-Path $agentsHome 'skills')
+    Copy-SharedSkills 'global' (Join-Path $agentsHome 'skills')
     $profileName = if ($IsWindows) { 'settings.windows.json' } else { 'settings.json' }
     $settingsProfile = Join-Path $repoRoot 'global' $profileName
-    # This .claude has no memory sync, so the installers publish the profile
-    # without the memory hooks (#1024). Their own helper drops them here too.
-    Remove-Item Env:CLAUDE_MEMORY_REPO_URL -ErrorAction SilentlyContinue
     Copy-Item -LiteralPath $settingsProfile -Destination (Join-Path $claude 'settings.json')
-    & {
-        . (Join-Path $repoRoot 'scripts' 'install-manifest.ps1')
-        Remove-MemoryHooksUnlessSynced -SettingsPath (Join-Path $claude 'settings.json') -ClaudeDir $claude | Out-Null
-    }
-    Copy-Tree -From (Join-Path $repoRoot 'global' 'skills') -To (Join-Path $claude 'skills')
+    Copy-ClaudeSkillsSource -RepoDir $repoRoot -Scope global -Destination (Join-Path $claude 'skills')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -File |
         Copy-Item -Destination (Join-Path $claude 'hooks')
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks' 'lib') -File |
         Copy-Item -Destination (Join-Path $claude 'hooks' 'lib')
-    New-Item -ItemType Directory -Path (Join-Path $claude 'hooks' 'guards') -Force | Out-Null
-    Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards') -File |
-        Copy-Item -Destination (Join-Path $claude 'hooks' 'guards')
-    Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards' 'lib') -File |
-        Copy-Item -Destination (Join-Path $claude 'hooks' 'lib')
-    foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+    foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot 'hooks' 'lib' $lib) -Destination (Join-Path $claude 'hooks' 'lib' $lib)
     }
 
@@ -106,10 +91,13 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'instructions' 'project.md') -Destination (Join-Path $proj 'AGENTS.md')
     New-Item -ItemType Directory -Path (Join-Path $proj '.agents') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot 'core' 'rules') -Destination (Join-Path $proj '.agents' 'rules') -Recurse
-    Copy-SharedSkills (Join-Path $repoRoot 'project' '.claude' 'skills') (Join-Path $proj '.agents' 'skills')
+    Copy-SharedSkills 'project' (Join-Path $proj '.agents' 'skills')
     Copy-Item -LiteralPath (Join-Path $repoRoot 'project' '.claudeignore') -Destination $proj
     Copy-Item -LiteralPath (Join-Path $repoRoot 'project' '.claude' 'settings.json') -Destination (Join-Path $proj '.claude')
-    foreach ($d in @('rules', 'reference', 'skills', 'commands', 'agents')) {
+    Copy-Tree -From (Join-Path $repoRoot 'core' 'rules' 'reference') -To (Join-Path $proj '.claude' 'reference')
+    Copy-ClaudeRulesSource -RepoDir $repoRoot -Destination (Join-Path $proj '.claude' 'rules')
+    Copy-ClaudeSkillsSource -RepoDir $repoRoot -Scope project -Destination (Join-Path $proj '.claude' 'skills')
+    foreach ($d in @('commands', 'agents')) {
         Copy-Tree -From (Join-Path $repoRoot 'project' '.claude' $d) -To (Join-Path $proj '.claude' $d)
     }
     Get-ChildItem -LiteralPath (Join-Path $proj '.claude' 'rules') -Filter '*.md.tmpl' -File -Recurse | ForEach-Object {
@@ -175,39 +163,17 @@ try {
     # installer writes.
     $settingsPath = Join-Path $claude 'settings.json'
     $settingsDropped = [System.IO.File]::ReadAllText($settingsPath)
-    if ($settingsDropped.Contains('memory-')) {
-        throw 'FAIL: the staged settings.json still has a memory hook'
-    }
-    Copy-Item -LiteralPath $settingsProfile -Destination $settingsPath -Force
-    $out = Invoke-Verify -Dir $proj -Arguments @()
-    Assert-Contains $out 'DIFF: settings.json (hooks + permissions) -- hooks'
-    $sharedDir = Join-Path $claude 'memory-shared'
-    New-Item -ItemType Directory -Path $sharedDir | Out-Null
-    $out = Invoke-Verify -Dir $proj -Arguments @()
-    if ((Get-Findings $out).Count -ne 0) {
-        throw "FAIL: with memory-shared, the full profile reported differences`n$((Get-Findings $out) -join "`n")"
-    }
-    Assert-Contains $out 'SYNC: settings.json (hooks + permissions)'
-    Remove-Item -LiteralPath $sharedDir -Force
-    [System.IO.File]::WriteAllText($settingsPath, $settingsDropped, $utf8NoBom)
-    Write-Host 'memory hooks in settings.json: PASS'
-
-    # 4c. A deployed settings.json that lost the `_note` keys of the profile
+    # 4c. A deployed settings.json with extra `_note` keys on hook groups
     # still registers the profile's hooks, so it is in sync; a changed timeout
     # is not (#1063).
-    if (-not $settingsDropped.Contains('"_note"')) {
-        throw 'FAIL: the staged settings.json has no _note to drop'
-    }
     $settings = $settingsDropped | ConvertFrom-Json
-    foreach ($evt in $settings.hooks.PSObject.Properties) {
-        foreach ($group in $evt.Value) { $group.PSObject.Properties.Remove('_note') }
-    }
-    $noNotes = $settings | ConvertTo-Json -Depth 32
-    if ($noNotes.Contains('"_note"')) { throw 'FAIL: the _note keys were not dropped' }
-    [System.IO.File]::WriteAllText($settingsPath, $noNotes, $utf8NoBom)
+    $settings.hooks.SessionEnd[0] | Add-Member -NotePropertyName '_note' -NotePropertyValue 'synthetic doc note' -Force
+    $withNotes = $settings | ConvertTo-Json -Depth 32
+    if (-not $withNotes.Contains('"_note"')) { throw 'FAIL: the _note key was not added' }
+    [System.IO.File]::WriteAllText($settingsPath, $withNotes, $utf8NoBom)
     $out = Invoke-Verify -Dir $proj -Arguments @()
     if ((Get-Findings $out).Count -ne 0) {
-        throw "FAIL: a settings.json without _note keys reported differences`n$((Get-Findings $out) -join "`n")"
+        throw "FAIL: a settings.json with _note keys reported differences`n$((Get-Findings $out) -join "`n")"
     }
     Assert-Contains $out 'SYNC: settings.json (hooks + permissions)'
     $settings = $settingsDropped | ConvertFrom-Json
@@ -256,15 +222,15 @@ try {
 
     # 5. Each kind of drift is reported; a CRLF and BOM rewrite is not.
     $hookVictim = if ($IsWindows) {
-        'edit-guard-dispatcher.ps1'
+        'prune-permission-rules.ps1'
     } else {
         (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'adapters' 'claude' 'hooks') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
     }
-    $libVictim = (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'core' 'guards' 'lib') -Filter '*.sh' -File | Sort-Object Name | Select-Object -First 1).Name
-    $skillsRoot = Join-Path $repoRoot 'global' 'skills'
+    $libVictim = 'validate-commit-message.sh'
+    $skillsRoot = Join-Path $claude 'skills'
     $skillVictim = (Get-ChildItem -LiteralPath $skillsRoot -File -Recurse | Where-Object { $_.Extension -ne '.md' } |
         Sort-Object FullName | Select-Object -First 1).FullName.Substring($skillsRoot.Length + 1) -replace '\\', '/'
-    $refRoot = Join-Path $repoRoot 'project' '.claude' 'reference'
+    $refRoot = Join-Path $repoRoot 'core' 'rules' 'reference'
     $refVictim = (Get-ChildItem -LiteralPath $refRoot -File -Recurse | Sort-Object FullName |
         Select-Object -First 1).FullName.Substring($refRoot.Length + 1) -replace '\\', '/'
 

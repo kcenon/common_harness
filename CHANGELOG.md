@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.19.0 - 2026-12-27
+
+Tracks: `suite` 1.19.0, `hooks` 4.0.0 (`core/guards/` and client-side command
+security guard hooks retired in favor of native boundaries),
+`settings-schema` 2.0.0, and `plugin` 2.6.0; `plugin-lite` 1.2.0 is unchanged.
+
+**Breaking:**
+
+- **Command security guard hooks retired (`#1146`, PR `#1148`; `hooks` v4.0.0, `settings-schema` v2.0.0)**: Client-side LLM `PreToolUse` / `BeforeTool` command guard hooks (`core/guards/`, Claude `PreToolUse` guards, Codex `adapters/codex/hooks/`, Gemini `adapters/gemini/hooks/`, `plugin/hooks/hooks.json` inline Bash guard, `--guard-ask-mode`, `CLAUDE_GUARD_*`, and `tools/compare-codex-port.sh`) are removed in favor of non-bypassable native controls (`permissions.deny` hard-deny `Bash(...)` rules in Claude Code, OS sandboxes, Codex `rules/default.rules`, and Git hooks). Reinstalling prunes unedited legacy guard files automatically and strips `CLAUDE_GUARD_ASK_MODE`, `CLAUDE_GUARD_AUTO_PROFILE`, and Gemini's `common-harness-guards` registration from existing settings.
+- **Removed subsystems (`#1133`-`#1136`)**: IEC 62304 compliance skills/rules/hook (`PR #1133`), batch-work scripts and `fleet-orchestrator` (`PR #1134`), cross-machine memory sync hooks/scripts/scheduler/docs (`PR #1135`), and personal defaults in global settings (`PR #1136`) were removed.
+
+### Added
+
+- **Antigravity CLI (`agy`) adapter (`#1147`, PR `#1150`)**: Adds a lightweight adapter under `adapters/antigravity/agents/<name>/agent.md`, `scripts/lib/antigravity-target.{sh,ps1}`, and `--tools antigravity` (with CLI alias `agy`). Deploys `AGENTS.md` and the nine dedicated subagent roles (`mainAgent: false`, `subagent: true`, explicit native `tools:` allowlists with `send_message`, and `commandExecutionPolicy: off` + `[read_file, send_message]` on read-only roles) into `$ANTIGRAVITY_HOME` (default `~/.gemini/config`) tracked by `.install-manifest-agy.json`. Leaves `hooks.json`, `config.json`, `mcp_config.json`, and `plugins/` untouched, and coexists cleanly with Gemini CLI (`~/.gemini`). Includes `tests/scripts/test-install-antigravity.{sh,ps1}`, CI wiring, and `docs/guides/ANTIGRAVITY.md`.
+- **Gemini CLI adapter and non-destructive `settings.json` auto-merge (`#1124` PR `#1125`, `#1141` PR `#1142`)**: Adds `adapters/gemini/agents/*.md`, `scripts/lib/gemini-target.{sh,ps1}`, `--tools gemini`, `tests/scripts/test-install-gemini.{sh,ps1}`, and `docs/guides/GEMINI.md`. Non-destructively merges `context.fileName: ["AGENTS.md", "GEMINI.md"]` into valid user `settings.json` files while preserving user keys and stripping legacy `common-harness-guards` hooks (`#1146` retired the `BeforeTool` guard layer). Also adds `docs/design/antigravity-adapter.md` and manual cross-tool verification runners under `tests/cross-tool/`.
+- **Minimal-change invariant and Native-First governance (`#1145` PR `#1149`, PR `#1140`)**: Adds the "Minimal change, maximum impact" invariant to `core/instructions/global.md.tmpl`, adds `scripts/check-context-budget.py` to enforce the always-loaded instruction byte budget, consolidates CI workflows, and codifies the Native-First enforcement policy in `ENFORCEMENT.md` and `docs/THREAT_MODEL.md`.
+
+### Changed
+
+- **Streamlined source and documentation layout (`PR #1137`-`#1139`, `PR #1143`)**: Removed duplicated mirror trees (`global/skills/_internal`, `project/.claude/reference` and rules duplicates now built/copied canonically without extra mirror clutter), removed the `docs/.index/manifest.yaml` / `refresh-doc-index` tooling, `HOOKS.md` auto-generator, and historical audit snapshots, replaced inline Mermaid syntax with plain structured workflow steps where unsupported, and refreshed active guides (`docs/README.md`, `HOOKS.md`, `ENFORCEMENT.md`, `COMPATIBILITY.md`, `docs/THREAT_MODEL.md`, `docs/install.md`, `PREREQUISITES.md`, `QUICKSTART.md`, `docs/design/tool-neutral-layout.md`).
+- **Pre-`#1146` guard ask-mode documentation (`#1122`, PR `#1123`)**: Documented Monitor, PowerShell, and protected-settings ask-mode behavior prior to guard retirement in `#1146`.
+
+### Fixed
+
+- `scripts/clean-install.sh` and `scripts/clean-install.ps1` now preserve untracked tool-owned files when a tool is not selected for reinstall (`#1120`, PR `#1121`) and support per-target probe roots and manifest names including Antigravity CLI's `.install-manifest-agy.json`.
+- `.github/workflows/post-release-develop-reset.yml` guards against deleting `develop` when its commit tree differs from `main` and restores repository safety after release merges (`PR #1144`).
+
 ## 1.18.0 - 2026-12-05
 
 Tracks: `suite` 1.18.0, `plugin` 2.5.0 (the rename to `common-harness`

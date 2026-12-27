@@ -52,7 +52,6 @@ PY
 }
 
 SENSITIVE_CMD="$(extract_command 0)"
-BASH_CMD="$(extract_command 1)"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf -- "$WORK" 2>/dev/null || true' EXIT
@@ -60,51 +59,33 @@ export HOME="$WORK"
 mkdir -p "$HOME/.claude"
 PROBE="$HOME/.claude/.full-suite-active"
 
-# Dangerous strings assembled at runtime so this script does not itself
-# trigger a caller's dangerous-command-guard.
-RM_ROOT="$(printf 'rm %s%s %s' '-' 'rf' '/')"
-
 write_probe() {
     printf '%s' "$1" > "$PROBE"
 }
 
 # --- Case 1: probe owns sensitive-file-guard only -----------------------
-# Plugin's sensitive guard stands down; its Bash guard still fires because
-# dangerous-command-guard is explicitly false.
 write_probe '{"schema":1,"hooks":{"sensitive-file-guard":true,"dangerous-command-guard":false}}'
 
 CLAUDE_FILE_PATH="/tmp/some-secret.env" bash -c "$SENSITIVE_CMD" >/dev/null 2>&1
 assert_exit "probe owns sensitive: sensitive-guard stands down" "0" "$?"
 
-CLAUDE_TOOL_INPUT="$RM_ROOT" bash -c "$BASH_CMD" >/dev/null 2>&1
-assert_exit "probe owns sensitive: bash-guard still fires" "2" "$?"
-
-# --- Case 2: probe owns dangerous-command-guard only --------------------
+# --- Case 2: probe sets sensitive-file-guard false ----------------------
 write_probe '{"schema":1,"hooks":{"sensitive-file-guard":false,"dangerous-command-guard":true}}'
 
 CLAUDE_FILE_PATH="/tmp/some-secret.env" bash -c "$SENSITIVE_CMD" >/dev/null 2>&1
-assert_exit "probe owns bash: sensitive-guard still fires" "2" "$?"
+assert_exit "probe sensitive false: sensitive-guard fires" "2" "$?"
 
-CLAUDE_TOOL_INPUT="$RM_ROOT" bash -c "$BASH_CMD" >/dev/null 2>&1
-assert_exit "probe owns bash: bash-guard stands down" "0" "$?"
-
-# --- Case 3: probe owns both -------------------------------------------
-write_probe '{"schema":1,"hooks":{"sensitive-file-guard":true,"dangerous-command-guard":true}}'
+# --- Case 3: probe owns sensitive-file-guard ----------------------------
+write_probe '{"schema":1,"hooks":{"sensitive-file-guard":true}}'
 
 CLAUDE_FILE_PATH="/tmp/some-secret.env" bash -c "$SENSITIVE_CMD" >/dev/null 2>&1
-assert_exit "probe owns both: sensitive-guard stands down" "0" "$?"
+assert_exit "probe owns sensitive alone: sensitive-guard stands down" "0" "$?"
 
-CLAUDE_TOOL_INPUT="$RM_ROOT" bash -c "$BASH_CMD" >/dev/null 2>&1
-assert_exit "probe owns both: bash-guard stands down" "0" "$?"
-
-# --- Case 4: unknown schema → safe fallback (both active) ---------------
-write_probe '{"schema":99,"hooks":{"sensitive-file-guard":true,"dangerous-command-guard":true}}'
+# --- Case 4: unknown schema → safe fallback (active) --------------------
+write_probe '{"schema":99,"hooks":{"sensitive-file-guard":true}}'
 
 CLAUDE_FILE_PATH="/tmp/some-secret.env" bash -c "$SENSITIVE_CMD" >/dev/null 2>&1
 assert_exit "unknown schema: sensitive-guard fires (safe default)" "2" "$?"
-
-CLAUDE_TOOL_INPUT="$RM_ROOT" bash -c "$BASH_CMD" >/dev/null 2>&1
-assert_exit "unknown schema: bash-guard fires (safe default)" "2" "$?"
 
 # --- Case 5: malformed JSON → safe fallback ----------------------------
 write_probe 'not-valid-json'
@@ -112,14 +93,11 @@ write_probe 'not-valid-json'
 CLAUDE_FILE_PATH="/tmp/some-secret.env" bash -c "$SENSITIVE_CMD" >/dev/null 2>&1
 assert_exit "malformed probe: sensitive-guard fires (safe default)" "2" "$?"
 
-CLAUDE_TOOL_INPUT="$RM_ROOT" bash -c "$BASH_CMD" >/dev/null 2>&1
-assert_exit "malformed probe: bash-guard fires (safe default)" "2" "$?"
+# --- Case 6: probe missing sensitive-file-guard key → hook stays active -
+write_probe '{"schema":1,"hooks":{}}'
 
-# --- Case 6: probe missing a hook key → that hook stays active ----------
-write_probe '{"schema":1,"hooks":{"sensitive-file-guard":true}}'
-
-CLAUDE_TOOL_INPUT="$RM_ROOT" bash -c "$BASH_CMD" >/dev/null 2>&1
-assert_exit "missing dangerous-command-guard key: bash-guard fires" "2" "$?"
+CLAUDE_FILE_PATH="/tmp/some-secret.env" bash -c "$SENSITIVE_CMD" >/dev/null 2>&1
+assert_exit "missing sensitive-file-guard key: sensitive-guard fires" "2" "$?"
 
 # --- Summary ------------------------------------------------------------
 

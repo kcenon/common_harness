@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for global/skills/_internal/issue-work/scripts/triage.sh
+# Test suite for core/skills/issue-work/scripts/triage.sh
 # Run: bash tests/issue-work/test-triage.sh
 #
 # Drives the triage state machine end-to-end against a fake gh (fake-gh.sh) and
@@ -23,9 +23,9 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
 ROOT_DIR="$PWD"
-TRIAGE="$ROOT_DIR/global/skills/_internal/issue-work/scripts/triage.sh"
+TRIAGE="$ROOT_DIR/core/skills/issue-work/scripts/triage.sh"
 FAKE_SRC="$ROOT_DIR/tests/issue-work/fake-gh.sh"
-BATCH_MODE_DOC="$ROOT_DIR/global/skills/_internal/issue-work/reference/batch-mode.md"
+BATCH_MODE_DOC="$ROOT_DIR/core/skills/issue-work/reference/batch-mode.md"
 
 PASS=0
 FAIL=0

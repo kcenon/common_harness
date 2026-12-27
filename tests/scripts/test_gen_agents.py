@@ -31,7 +31,14 @@ gen = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = gen
 spec.loader.exec_module(gen)
 
-TREES = (gen.ROLE_DIR, gen.CLAUDE_SETTINGS_DIR, gen.CLAUDE_OUT_DIR, gen.CODEX_OUT_DIR)
+TREES = (
+    gen.ROLE_DIR,
+    gen.CLAUDE_SETTINGS_DIR,
+    gen.CLAUDE_OUT_DIR,
+    gen.CODEX_OUT_DIR,
+    gen.GEMINI_OUT_DIR,
+    gen.ANTIGRAVITY_OUT_DIR,
+)
 # CI sets GEN_AGENTS_REQUIRE_TOML so that a missing parser fails, not skips.
 needs_toml = unittest.skipIf(tomllib is None and not os.environ.get("GEN_AGENTS_REQUIRE_TOML"),
                              "tomllib/tomli not available")
@@ -73,13 +80,15 @@ class CommittedOutputTests(unittest.TestCase):
         code, err = run(REPO, "--check")
         self.assertEqual(code, 0, err)
 
-    def test_every_role_has_both_outputs(self):
+    def test_every_role_has_all_outputs(self):
         # Defect: a role that one tool silently does not get.
         names = set(roles())
         self.assertEqual(len(names), 9)
         for name in names:
             self.assertTrue((REPO / gen.CLAUDE_OUT_DIR / f"{name}.md").is_file(), name)
             self.assertTrue((REPO / gen.CODEX_OUT_DIR / f"{name}.toml").is_file(), name)
+            self.assertTrue((REPO / gen.GEMINI_OUT_DIR / f"{name}.md").is_file(), name)
+            self.assertTrue((REPO / gen.ANTIGRAVITY_OUT_DIR / name / "agent.md").is_file(), name)
 
 
 class CheckModeTests(Sandbox):
@@ -100,6 +109,18 @@ class CheckModeTests(Sandbox):
         self.assertEqual(code, 2)
         self.assertIn("analyst.toml: differs", err)
 
+    def test_hand_edit_of_gemini_file_fails(self):
+        self.edit(f"{gen.GEMINI_OUT_DIR}/analyst.md", "kind: local", "kind: remote")
+        code, err = run(self.root, "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("analyst.md: differs", err)
+
+    def test_hand_edit_of_antigravity_file_fails(self):
+        self.edit(f"{gen.ANTIGRAVITY_OUT_DIR}/analyst/agent.md", "subagent: true", "subagent: false")
+        code, err = run(self.root, "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("analyst/agent.md: differs", err)
+
     def test_generated_file_without_role_fails(self):
         # Defect: a removed role leaves an agent file that is still installed.
         shutil.copy(self.root / gen.CODEX_OUT_DIR / "analyst.toml",
@@ -107,6 +128,17 @@ class CheckModeTests(Sandbox):
         code, err = run(self.root, "--check")
         self.assertEqual(code, 2)
         self.assertIn("retired.toml: no role", err)
+
+    def test_stale_antigravity_file_fails_and_is_removed(self):
+        stale_dir = self.root / gen.ANTIGRAVITY_OUT_DIR / "retired"
+        stale_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy(self.root / gen.ANTIGRAVITY_OUT_DIR / "analyst" / "agent.md",
+                    stale_dir / "agent.md")
+        code, err = run(self.root, "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("retired/agent.md: no role", err)
+        self.assertEqual(run(self.root)[0], 0)
+        self.assertFalse(stale_dir.exists())
 
     def test_write_mode_repairs_a_hand_edit(self):
         self.edit(f"{gen.CLAUDE_OUT_DIR}/analyst.md", "model: opus", "model: haiku")
@@ -184,6 +216,94 @@ class CodexOutputTests(unittest.TestCase):
         data = tomllib.loads(rendered)
         self.assertEqual(data["developer_instructions"], body)
         self.assertEqual(data["description"], 'say "hi"')
+
+
+class GeminiOutputTests(unittest.TestCase):
+    ALLOWED_KEYS = {"name", "description", "kind", "tools"}
+
+    def test_frontmatter_uses_only_strict_schema_keys(self):
+        # Defect: an unknown top-level key causes Gemini CLI's strict loader to
+        # reject the agent definition (G5).
+        seen = set()
+        for name, role in roles().items():
+            text = (REPO / gen.GEMINI_OUT_DIR / f"{name}.md").read_text(encoding="utf-8")
+            front, body = gen.split_frontmatter(text, name)
+            self.assertTrue(front[0].startswith("# " + gen.GENERATED_MARK), name)
+            keys = set()
+            tools = []
+            in_tools = False
+            for line in front[1:]:
+                if line.startswith("  - ") and in_tools:
+                    tools.append(line[4:])
+                    continue
+                in_tools = False
+                key, sep, value = line.partition(":")
+                self.assertTrue(sep, f"{name}: malformed frontmatter line {line!r}")
+                self.assertIn(key, self.ALLOWED_KEYS, f"{name}: disallowed key {key!r}")
+                keys.add(key)
+                if key == "tools":
+                    in_tools = True
+            if role["writes"]:
+                self.assertEqual(keys, {"name", "description", "kind"}, name)
+                self.assertEqual(tools, [], name)
+            else:
+                self.assertEqual(keys, {"name", "description", "kind", "tools"}, name)
+                self.assertEqual(tuple(tools), gen.GEMINI_READ_ONLY_TOOLS, name)
+            self.assertEqual(body, role["body"], name)
+            seen.add(role["writes"])
+        self.assertEqual(seen, {True, False})
+
+
+class AntigravityOutputTests(unittest.TestCase):
+    ALLOWED_KEYS = {
+        "name",
+        "description",
+        "mainAgent",
+        "subagent",
+        "commandExecutionPolicy",
+        "tools",
+    }
+
+    def test_frontmatter_and_tools_match_role(self):
+        seen = set()
+        for name, role in roles().items():
+            text = (REPO / gen.ANTIGRAVITY_OUT_DIR / name / "agent.md").read_text(encoding="utf-8")
+            front, body = gen.split_frontmatter(text, name)
+            self.assertTrue(front[0].startswith("# " + gen.GENERATED_MARK), name)
+            parsed = {}
+            tools = []
+            in_tools = False
+            for line in front[1:]:
+                if line.startswith("  - ") and in_tools:
+                    tools.append(line[4:])
+                    continue
+                in_tools = False
+                key, sep, value = line.partition(":")
+                self.assertTrue(sep, f"{name}: malformed frontmatter line {line!r}")
+                self.assertIn(key, self.ALLOWED_KEYS, f"{name}: disallowed key {key!r}")
+                parsed[key] = value.strip()
+                if key == "tools":
+                    in_tools = True
+            self.assertEqual(parsed.get("mainAgent"), "false", name)
+            self.assertEqual(parsed.get("subagent"), "true", name)
+            if role["writes"]:
+                self.assertEqual(
+                    set(parsed),
+                    {"name", "description", "mainAgent", "subagent", "tools"},
+                    name,
+                )
+                self.assertEqual(tuple(tools), gen.ANTIGRAVITY_WRITE_TOOLS, name)
+            else:
+                self.assertEqual(
+                    set(parsed),
+                    {"name", "description", "mainAgent", "subagent", "commandExecutionPolicy", "tools"},
+                    name,
+                )
+                self.assertEqual(parsed.get("commandExecutionPolicy"), "off", name)
+                self.assertEqual(tuple(tools), gen.ANTIGRAVITY_READ_ONLY_TOOLS, name)
+            self.assertEqual(body, role["body"], name)
+            seen.add(role["writes"])
+        self.assertEqual(seen, {True, False})
 
 
 if __name__ == "__main__":

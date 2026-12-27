@@ -40,7 +40,7 @@ done
 if [ ${#FILES[@]} -eq 0 ]; then
     SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
     ROOT="$(dirname "$SCRIPT_DIR")"
-    for s in ci-fix fleet-orchestrator issue-work pr-work release research; do
+    for s in ci-fix issue-work pr-work release research; do
         f="$ROOT/global/skills/$s/SKILL.md"
         [ -f "$f" ] && FILES+=("$f")
     done

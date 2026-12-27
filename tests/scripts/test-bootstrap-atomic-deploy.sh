@@ -41,7 +41,7 @@ assert_true() {
 make_fixture() {
     local fixture="$1"
     local lib
-    mkdir -p "$fixture/adapters/claude/hooks" "$fixture/core/guards/lib" "$fixture/global/scripts" "$fixture/hooks/lib" "$fixture/scripts"
+    mkdir -p "$fixture/adapters/claude/hooks" "$fixture/global/scripts" "$fixture/hooks/lib" "$fixture/scripts"
     cp "$REPO_ROOT/scripts/install-manifest.sh" "$fixture/scripts/install-manifest.sh"
 
     cat > "$fixture/global/settings.json" <<'JSON'
@@ -53,13 +53,7 @@ JSON
 #!/bin/sh
 exit 0
 SH
-    for lib in tokenize-shell.sh timeout-wrapper.sh; do
-        cat > "$fixture/core/guards/lib/$lib" <<'SH'
-#!/bin/sh
-return 0 2>/dev/null || exit 0
-SH
-    done
-    for lib in validate-commit-message.sh validate-language.sh validate-traceability.sh; do
+    for lib in validate-commit-message.sh validate-language.sh; do
         cat > "$fixture/hooks/lib/$lib" <<'SH'
 #!/bin/sh
 return 0 2>/dev/null || exit 0
@@ -69,11 +63,6 @@ SH
 #!/bin/sh
 echo statusline
 SH
-    # Memory sync scripts and validators live in scripts/, not global/ (#958).
-    mkdir -p "$fixture/scripts/memory"
-    printf '%s\n' '#!/bin/sh' 'exit 0' > "$fixture/scripts/memory-sync.sh"
-    printf '%s\n' '#!/bin/sh' 'exit 0' > "$fixture/scripts/memory/validate.sh"
-    printf '%s\n' 'OWNER_EMAILS=' > "$fixture/scripts/memory/secret-check-env.example"
 }
 
 run_atomic_deploy() {
@@ -112,17 +101,9 @@ assert_true "settings.json published after successful hook deployment" \
 assert_true "top-level hook deployed executable" \
     "[ -x '$success_home/.claude/hooks/example.sh' ]"
 assert_true "hook lib deployed executable" \
-    "[ -x '$success_home/.claude/hooks/lib/tokenize-shell.sh' ]"
+    "[ -x '$success_home/.claude/hooks/lib/validate-commit-message.sh' ]"
 assert_true "statusline utility script deployed executable" \
     "[ -x '$success_home/.claude/scripts/statusline-command.sh' ]"
-assert_true "memory sync script deployed executable" \
-    "[ -x '$success_home/.claude/scripts/memory-sync.sh' ]"
-assert_true "memory validator deployed executable" \
-    "[ -x '$success_home/.claude/scripts/memory/validate.sh' ]"
-assert_true "memory validator tracked in the install manifest" \
-    "grep -q '\"scripts/memory/validate.sh\"' '$success_home/.claude/.install-manifest.json'"
-assert_true "non-script memory file not deployed" \
-    "[ ! -e '$success_home/.claude/scripts/memory/secret-check-env.example' ]"
 
 failure_fixture="$WORK/failure-fixture"
 failure_home="$WORK/failure-home"
@@ -149,7 +130,7 @@ assert_true "staged settings temp removed after hook deployment failure" \
 missing_lib_fixture="$WORK/missing-lib-fixture"
 missing_lib_home="$WORK/missing-lib-home"
 make_fixture "$missing_lib_fixture"
-rm -f "$missing_lib_fixture/core/guards/lib/tokenize-shell.sh"
+rm -f "$missing_lib_fixture/hooks/lib/validate-commit-message.sh"
 mkdir -p "$missing_lib_home/.claude"
 printf '%s\n' '{"sentinel":"missing-lib"}' > "$missing_lib_home/.claude/settings.json"
 

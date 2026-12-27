@@ -37,12 +37,10 @@ All code and technical documentation uses **English** for global accessibility a
 
 ## Relationship with Global Settings
 
-```mermaid
-graph LR
-    A[User Question in Korean] -->|Global Setting| B[Claude responds in Korean]
-    B -->|Project Setting| C[Code/Docs in English]
-    C -->|Global Setting| D[Explanation in Korean]
-```
+Workflow flow across global and project settings:
+1. User question (Korean via global settings) -> Claude reads project rules
+2. Project code and technical documentation -> English
+3. Explanation back to user -> Korean via global settings
 
 ### Division of Responsibility
 

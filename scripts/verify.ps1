@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 # Common Harness Verification Tool
 # =======================================
@@ -49,6 +49,11 @@ if (-not $Tools) {
         if (Test-Path -LiteralPath (Join-Path $ClaudeDir '.install-manifest.json') -PathType Leaf) { $found += 'claude' }
         $codexManifest = Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) '.install-manifest.json'
         if (Test-Path -LiteralPath $codexManifest -PathType Leaf) { $found += 'codex' }
+        $geminiManifest = Join-Path $(if ($env:GEMINI_HOME) { $env:GEMINI_HOME } else { Join-Path $HOME '.gemini' }) '.install-manifest.json'
+        if (Test-Path -LiteralPath $geminiManifest -PathType Leaf) { $found += 'gemini' }
+        $agyHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME } else { Join-Path (Join-Path $HOME '.gemini') 'config' }
+        $agyManifest = Join-Path $agyHome '.install-manifest-agy.json'
+        if (Test-Path -LiteralPath $agyManifest -PathType Leaf) { $found += 'antigravity' }
         $Tools = if ($found.Count -gt 0) { $found -join ',' } else { 'claude' }
     }
 }
@@ -58,13 +63,20 @@ try {
     Write-ErrorMessage "-Tools: $_"
     exit 2
 }
-Write-InfoMessage "Tools: $Tools (choose with -Tools claude,codex)"
+Write-InfoMessage "Tools: $Tools (choose with -Tools claude,codex,gemini,antigravity)"
 if (Test-InstallTool $Tools 'codex') {
     . (Join-Path $PSScriptRoot 'lib' 'codex-target.ps1')
+}
+if (Test-InstallTool $Tools 'gemini') {
+    . (Join-Path $PSScriptRoot 'lib' 'gemini-target.ps1')
+}
+if (Test-InstallTool $Tools 'antigravity') {
+    . (Join-Path $PSScriptRoot 'lib' 'antigravity-target.ps1')
 }
 
 # Get-SharedSkillNames, at script scope: the project section uses it too.
 . (Join-Path $ScriptDir 'lib' 'shared-skills.ps1')
+. (Join-Path $ScriptDir 'lib' 'shared-rules.ps1')
 
 $SYNC_TOTAL = 0
 $SYNC_OK    = 0
@@ -220,7 +232,7 @@ function Write-ToolSummary {
     Write-Host "  ${Label}: $($Result.Ok + $Result.Diff + $Result.Miss) checks, in sync: $($Result.Ok), different: $($Result.Diff), missing: $($Result.Miss)"
 }
 
-# Without claude: the shared tree and the Codex adapter, with their own
+# Without claude: the shared tree and each selected adapter, with their own
 # summary; the checks of the repository and of ~/.claude do not run.
 if (-not (Test-InstallTool $Tools 'claude')) {
     Write-Host ""
@@ -229,21 +241,54 @@ if (-not (Test-InstallTool $Tools 'claude')) {
     Write-Host "======================================================"
     Write-Host ""
     $sharedResult = Test-SharedTree -AnyPolicy
-    Write-Host ""
-    Write-Host "======================================================"
-    Write-InfoMessage "Codex CLI target (source vs $(Get-CodexTargetHome))"
-    Write-Host "======================================================"
-    Write-Host ""
-    $codexResult = Test-CodexTarget -RepoDir $BackupDir
+    $nonClaudeFail = $sharedResult.Diff + $sharedResult.Miss
+    $codexResult = $null
+    $geminiResult = $null
+    $antigravityResult = $null
+    if (Test-InstallTool $Tools 'codex') {
+        Write-Host ""
+        Write-Host "======================================================"
+        Write-InfoMessage "Codex CLI target (source vs $(Get-CodexTargetHome))"
+        Write-Host "======================================================"
+        Write-Host ""
+        $codexResult = Test-CodexTarget -RepoDir $BackupDir
+        $nonClaudeFail += $codexResult.Diff + $codexResult.Miss
+    }
+    if (Test-InstallTool $Tools 'gemini') {
+        Write-Host ""
+        Write-Host "======================================================"
+        Write-InfoMessage "Gemini CLI target (source vs $(Get-GeminiTargetHome))"
+        Write-Host "======================================================"
+        Write-Host ""
+        $geminiResult = Test-GeminiTarget -RepoDir $BackupDir
+        $nonClaudeFail += $geminiResult.Diff + $geminiResult.Miss
+    }
+    if (Test-InstallTool $Tools 'antigravity') {
+        Write-Host ""
+        Write-Host "======================================================"
+        Write-InfoMessage "Antigravity CLI target (source vs $(Get-AntigravityTargetHome))"
+        Write-Host "======================================================"
+        Write-Host ""
+        $antigravityResult = Test-AntigravityTarget -RepoDir $BackupDir
+        $nonClaudeFail += $antigravityResult.Diff + $antigravityResult.Miss
+    }
     Write-Host ""
     Write-ToolSummary 'Shared tree (~/.agents)' $sharedResult
-    Write-ToolSummary "Codex CLI ($(Get-CodexTargetHome))" $codexResult
-    if (($sharedResult.Diff + $sharedResult.Miss + $codexResult.Diff + $codexResult.Miss) -gt 0) {
+    if ($null -ne $codexResult) {
+        Write-ToolSummary "Codex CLI ($(Get-CodexTargetHome))" $codexResult
+    }
+    if ($null -ne $geminiResult) {
+        Write-ToolSummary "Gemini CLI ($(Get-GeminiTargetHome))" $geminiResult
+    }
+    if ($null -ne $antigravityResult) {
+        Write-ToolSummary "Antigravity CLI ($(Get-AntigravityTargetHome))" $antigravityResult
+    }
+    if ($nonClaudeFail -gt 0) {
         Write-Host ""
-        Write-WarningMessage 'The installed files differ from the source. Reinstall them: ./scripts/install.ps1 -Tools codex'
+        Write-WarningMessage "The installed files differ from the source. Reinstall them: ./scripts/install.ps1 -Tools $Tools"
         exit 1
     }
-    Write-SuccessMessage 'The shared tree and the Codex target match the source.'
+    Write-SuccessMessage "The shared tree and selected target(s) ($Tools) match the source."
     exit 0
 }
 
@@ -439,17 +484,6 @@ if (Test-Path -LiteralPath $settingsJson -PathType Leaf) {
     }
 }
 
-# Core guard library verification (issue #586 regression guard).
-# Catches a backup that ships without the canonical .sh libraries the two
-# installers (install.sh / install.ps1) deploy from core/guards/lib/ to
-# ~/.claude/hooks/lib/ (#1077). The core dangerous-command-guard sources
-# tokenize-shell.sh and the core merge-gate-guard sources timeout-wrapper.sh;
-# missing files weaken the Bash-channel guards.
-$hookLibDir = Join-Path $BackupDir 'core' 'guards' 'lib'
-foreach ($lib in @('tokenize-shell.sh', 'timeout-wrapper.sh')) {
-    Test-FileExists (Join-Path $hookLibDir $lib) "core/guards/lib/$lib" | Out-Null
-}
-
 # ── Project settings file verification ───────────────────────
 
 Write-Host ""
@@ -460,8 +494,8 @@ Write-Host ""
 
 Test-FileExists (Join-Path $BackupDir 'project' 'CLAUDE.md')                 '프로젝트 CLAUDE.md' | Out-Null
 Test-DirExists  (Join-Path $BackupDir 'project' '.claude')                   '.claude 디렉토리' | Out-Null
-Test-DirExists  (Join-Path $BackupDir 'project' '.claude' 'rules')           '.claude/rules 디렉토리' | Out-Null
-Test-DirExists  (Join-Path $BackupDir 'project' '.claude' 'reference')       '.claude/reference 디렉토리' | Out-Null
+Test-DirExists  (Join-Path $BackupDir 'core' 'rules')                        '.claude/rules 디렉토리' | Out-Null
+Test-DirExists  (Join-Path $BackupDir 'core' 'rules' 'reference')            '.claude/reference 디렉토리' | Out-Null
 Test-FileExists (Join-Path $BackupDir 'project' '.claude' 'settings.json')   '프로젝트 settings.json (권한 설정)' | Out-Null
 
 # Project settings.json JSON validity
@@ -487,9 +521,9 @@ Write-InfoMessage "Skills 디렉토리 검증"
 Write-Host "======================================================"
 Write-Host ""
 
-Test-DirExists (Join-Path $BackupDir 'project' '.claude' 'skills') 'skills 디렉토리' | Out-Null
+Test-DirExists (Join-Path $BackupDir 'core' 'skills') 'skills 디렉토리' | Out-Null
 
-$skillsDir = Join-Path $BackupDir 'project' '.claude' 'skills'
+$skillsDir = Join-Path $BackupDir 'core' 'skills'
 if (Test-Path -LiteralPath $skillsDir -PathType Container) {
     foreach ($skillDir in (Get-ChildItem -LiteralPath $skillsDir -Directory)) {
         $skillName = $skillDir.Name
@@ -506,14 +540,14 @@ if (Test-Path -LiteralPath $skillsDir -PathType Container) {
     }
 }
 
-$rulesBase = Join-Path $BackupDir 'project' '.claude' 'rules'
+$rulesBase = Join-Path $BackupDir 'core' 'rules'
 if (Test-Path -LiteralPath $rulesBase -PathType Container) {
     Test-DirExists (Join-Path $rulesBase 'coding')             'rules/coding' | Out-Null
     Test-DirExists (Join-Path $rulesBase 'operations')         'rules/operations' | Out-Null
     Test-DirExists (Join-Path $rulesBase 'project-management') 'rules/project-management' | Out-Null
     Test-DirExists (Join-Path $rulesBase 'workflow')           'rules/workflow' | Out-Null
     Test-DirExists (Join-Path $rulesBase 'api')                'rules/api' | Out-Null
-    Test-DirExists (Join-Path $rulesBase 'core')               'rules/core' | Out-Null
+    Test-DirExists (Join-Path $BackupDir 'adapters' 'claude' 'rules' 'core') 'rules/core' | Out-Null
 }
 
 # ── Script verification ──────────────────────────────────────
@@ -671,30 +705,6 @@ function Test-SyncSettings {
         return
     }
 
-    # The installers leave the memory hooks out where memory sync is not set
-    # up (#1024), and write the guard ask mode the deployed file holds into it
-    # (#1094), so compare with the profile as this machine receives it. The
-    # installer's own helper builds it, in a child scope so that the functions
-    # and variables of install-manifest.ps1 stay out of this function.
-    $expected = Join-Path ([System.IO.Path]::GetTempPath()) "verify-settings_$([guid]::NewGuid()).json"
-    try {
-        Copy-Item -LiteralPath $Source -Destination $expected -Force -ErrorAction Stop
-        & {
-            . (Join-Path $ScriptDir 'install-manifest.ps1')
-            Remove-MemoryHooksUnlessSynced -SettingsPath $expected -ClaudeDir (Split-Path -Parent $Destination) | Out-Null
-            Set-GuardAskMode -SettingsPath $expected -Mode (Get-GuardAskModeOfSettings -Path $Destination)
-        }
-        $Source = $expected
-    }
-    catch {
-        # Reported as what it is: comparing with the unfiltered profile instead
-        # would show a correct install as a difference in hooks (#1056).
-        Write-ErrorMessage "FAIL: $label -- could not build the expected profile: $($_.Exception.Message)"
-        $script:SYNC_DIFF++
-        Remove-Item -LiteralPath $expected -Force -ErrorAction SilentlyContinue
-        return
-    }
-
     try {
         $src = Get-Content -Raw -LiteralPath $Source | ConvertFrom-Json
         $dst = Get-Content -Raw -LiteralPath $Destination | ConvertFrom-Json
@@ -703,9 +713,6 @@ function Test-SyncSettings {
         Write-ErrorMessage "DIFF: $label (unparseable JSON)"
         $script:SYNC_DIFF++
         return
-    }
-    finally {
-        Remove-Item -LiteralPath $expected -Force -ErrorAction SilentlyContinue
     }
 
     # A `_note` beside a matcher documents the profile and registers nothing.
@@ -803,50 +810,33 @@ $settingsSrc = Join-Path $BackupDir 'global' $settingsProfile
 if (Test-Path -LiteralPath $settingsSrc -PathType Leaf) {
     Test-SyncSettings -Source $settingsSrc -Destination (Join-Path $GlobalDst 'settings.json')
 }
-# Which guard ask mode is installed (#1094). Not a sync check: the mode is the
-# user's choice, and the check above already compares the profile of that mode.
-$installedSettings = Join-Path $GlobalDst 'settings.json'
-if (Test-Path -LiteralPath $installedSettings -PathType Leaf) {
-    $installedGuardMode = & {
-        . (Join-Path $ScriptDir 'install-manifest.ps1')
-        Get-GuardAskModeOfSettings -Path $installedSettings
-    }
-    switch ($installedGuardMode) {
-        'resolve' { Write-WarningMessage 'guard ask mode: resolve -- an ask the model can resolve is refused with the steps instead of reaching you (HOOKS.md, Guard ask mode)' }
-        'auto' { Write-WarningMessage 'guard ask mode: auto -- the asks without such steps, and every call no guard refuses, go to the auto mode classifier instead of you (HOOKS.md, Guard ask mode)' }
-        default { Write-InfoMessage 'guard ask mode: ask (the guards ask you to confirm)' }
-    }
-}
 
 # Global skills
 Write-Host ""
 Write-InfoMessage "글로벌 스킬 동기화:"
 # Every file, not only *.md: skills also ship scripts and JSON (#944).
-Test-SyncTree -SourceDir (Join-Path $BackupDir 'global' 'skills') -DestDir (Join-Path $GlobalDst 'skills') `
-    -LabelPrefix 'skills' -Recurse
+$verifyGskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "verify-gskills-$([guid]::NewGuid())"
+try {
+    Copy-ClaudeSkillsSource -RepoDir $BackupDir -Scope global -Destination $verifyGskillsTmp
+    Test-SyncTree -SourceDir $verifyGskillsTmp -DestDir (Join-Path $GlobalDst 'skills') `
+        -LabelPrefix 'skills' -Recurse
+} finally {
+    Remove-Item -LiteralPath $verifyGskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 # Global hooks: the same file lists the installer deploys. Windows runs the
 # .ps1 hooks and also receives .sh/.json for WSL and container parity
 # (install.ps1 Deploy-InstallHooks); POSIX receives .sh only (install.sh
 # deploy_install_hooks). Before #944 only the top-level .sh files were checked.
-# The Claude Code entries come from adapters/claude/hooks/, the core guards
-# they dot-source or source from core/guards/, and the libraries of the core
-# guards from core/guards/lib/ to hooks/lib/ (#1077).
 Write-Host ""
 Write-InfoMessage "글로벌 Hook 스크립트 동기화:"
 $globalHooksDir = Join-Path $BackupDir 'adapters' 'claude' 'hooks'
-$coreGuardsDir = Join-Path $BackupDir 'core' 'guards'
 $hookFilters = if ($IsWindows) { @('*.ps1', '*.sh', '*.json') } else { @('*.sh') }
 $hookLibFilters = if ($IsWindows) { @('*.ps1', '*.psm1', '*.sh') } else { @('*.sh') }
-$guardFilters = if ($IsWindows) { @('*.ps1', '*.sh') } else { @('*.sh') }
 Test-SyncTree -SourceDir $globalHooksDir -DestDir (Join-Path $GlobalDst 'hooks') -LabelPrefix 'hooks' -Filters $hookFilters
 Test-SyncTree -SourceDir (Join-Path $globalHooksDir 'lib') -DestDir (Join-Path $GlobalDst 'hooks' 'lib') `
     -LabelPrefix 'hooks/lib' -Filters $hookLibFilters
-Test-SyncTree -SourceDir $coreGuardsDir -DestDir (Join-Path $GlobalDst 'hooks' 'guards') `
-    -LabelPrefix 'hooks/guards' -Filters $guardFilters
-Test-SyncTree -SourceDir (Join-Path $coreGuardsDir 'lib') -DestDir (Join-Path $GlobalDst 'hooks' 'lib') `
-    -LabelPrefix 'hooks/lib' -Filters $guardFilters
-foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh', 'validate-traceability.sh')) {
+foreach ($lib in @('validate-commit-message.sh', 'validate-language.sh')) {
     $src = Join-Path $BackupDir 'hooks' 'lib' $lib
     if (Test-Path -LiteralPath $src -PathType Leaf) {
         Test-SyncFile -Source $src -Destination (Join-Path $GlobalDst 'hooks' 'lib' $lib) -Label "hooks/lib/$lib"
@@ -892,7 +882,22 @@ else {
         Test-SyncTree -SourceDir (Join-Path $BackupDir 'core' 'skills' $skill) `
             -DestDir (Join-Path $ProjectDir '.agents' 'skills' $skill) -LabelPrefix "project/.agents/skills/$skill" -Recurse
     }
-    foreach ($d in @('rules', 'reference', 'skills', 'commands', 'agents')) {
+    Test-SyncTree -SourceDir (Join-Path $BackupDir 'core' 'rules' 'reference') -DestDir (Join-Path $ProjectDir '.claude' 'reference') `
+        -LabelPrefix 'project/.claude/reference' -Recurse
+    $verifyPrulesTmp = Join-Path ([System.IO.Path]::GetTempPath()) "verify-prules-$([guid]::NewGuid())"
+    $verifyPskillsTmp = Join-Path ([System.IO.Path]::GetTempPath()) "verify-pskills-$([guid]::NewGuid())"
+    try {
+        Copy-ClaudeRulesSource -RepoDir $BackupDir -Destination $verifyPrulesTmp
+        Test-SyncTree -SourceDir $verifyPrulesTmp -DestDir (Join-Path $ProjectDir '.claude' 'rules') `
+            -LabelPrefix 'project/.claude/rules' -Recurse
+        Copy-ClaudeSkillsSource -RepoDir $BackupDir -Scope project -Destination $verifyPskillsTmp
+        Test-SyncTree -SourceDir $verifyPskillsTmp -DestDir (Join-Path $ProjectDir '.claude' 'skills') `
+            -LabelPrefix 'project/.claude/skills' -Recurse
+    } finally {
+        Remove-Item -LiteralPath $verifyPrulesTmp -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $verifyPskillsTmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($d in @('commands', 'agents')) {
         Test-SyncTree -SourceDir (Join-Path $projectSrc '.claude' $d) -DestDir (Join-Path $ProjectDir '.claude' $d) `
             -LabelPrefix "project/.claude/$d" -Recurse
     }
@@ -912,12 +917,40 @@ if (Test-InstallTool $Tools 'codex') {
     $SYNC_MISS += $codexResult.Miss
 }
 
+# The Gemini CLI target, when the tool selection names it (#1124).
+if (Test-InstallTool $Tools 'gemini') {
+    Write-Host ""
+    Write-InfoMessage "Gemini CLI target 동기화:"
+    $geminiResult = Test-GeminiTarget -RepoDir $BackupDir
+    $SYNC_TOTAL += $geminiResult.Ok + $geminiResult.Diff + $geminiResult.Miss
+    $SYNC_OK += $geminiResult.Ok
+    $SYNC_DIFF += $geminiResult.Diff
+    $SYNC_MISS += $geminiResult.Miss
+}
+
+# The Antigravity CLI target, when the tool selection names it (#1147).
+if (Test-InstallTool $Tools 'antigravity') {
+    Write-Host ""
+    Write-InfoMessage "Antigravity CLI target 동기화:"
+    $antigravityResult = Test-AntigravityTarget -RepoDir $BackupDir
+    $SYNC_TOTAL += $antigravityResult.Ok + $antigravityResult.Diff + $antigravityResult.Miss
+    $SYNC_OK += $antigravityResult.Ok
+    $SYNC_DIFF += $antigravityResult.Diff
+    $SYNC_MISS += $antigravityResult.Miss
+}
+
 # Sync summary, then the same per tool (#1083).
 Write-Host ""
 Write-ToolSummary 'Shared tree (~/.agents)' $sharedResult
 Write-ToolSummary 'Claude Code (~/.claude)' $claudeResult
 if (Test-InstallTool $Tools 'codex') {
     Write-ToolSummary "Codex CLI ($(Get-CodexTargetHome))" $codexResult
+}
+if (Test-InstallTool $Tools 'gemini') {
+    Write-ToolSummary "Gemini CLI ($(Get-GeminiTargetHome))" $geminiResult
+}
+if (Test-InstallTool $Tools 'antigravity') {
+    Write-ToolSummary "Antigravity CLI ($(Get-AntigravityTargetHome))" $antigravityResult
 }
 Write-Host "  ─────────────────────────────────────────"
 Write-Host "  동기화 검사:   ${SYNC_TOTAL}개"

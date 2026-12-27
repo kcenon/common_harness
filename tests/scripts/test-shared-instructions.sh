@@ -226,7 +226,7 @@ check "the moved rule files are not installed" \
 # Defect: the table names rule files the installer does not write, so a tool
 # that follows it finds nothing (#1082).
 routed_files "$P/AGENTS.md" > "$WORK/routed.txt"
-check "the project AGENTS.md routes at least 20 rules" "[ \$(wc -l < '$WORK/routed.txt') -ge 20 ]"
+check "the project AGENTS.md routes at least 16 rules" "[ \$(wc -l < '$WORK/routed.txt') -ge 16 ]"
 check "every routed rule is installed in the project .agents/" "all_exist '$P/.agents' '$WORK/routed.txt'"
 check "every routed rule is installed in ~/.agents/" "all_exist '$H/.agents' '$WORK/routed.txt'"
 # Defect: the shared rule tree is installed incomplete or altered.
@@ -249,8 +249,10 @@ check "verify reports the shared files in sync" \
 
 echo ""
 echo "=== Shared skills (#1080) ==="
-shared_scope "$REPO_ROOT/global/skills/_internal" > "$WORK/expect-global-skills.txt"
-shared_scope "$REPO_ROOT/project/.claude/skills" > "$WORK/expect-project-skills.txt"
+# shellcheck disable=SC1091
+source "$REPO_ROOT/scripts/lib/shared-skills.sh"
+shared_skill_names "$REPO_ROOT" global | LC_ALL=C sort > "$WORK/expect-global-skills.txt"
+shared_skill_names "$REPO_ROOT" project | LC_ALL=C sort > "$WORK/expect-project-skills.txt"
 check "the repository has global and project shared skills" \
     "[ -s '$WORK/expect-global-skills.txt' ] && [ -s '$WORK/expect-project-skills.txt' ]"
 # Defect: Codex gets a skill of the other scope, a skill that directs Claude
@@ -269,10 +271,12 @@ check "each skill in the project .agents/skills/ is its core/skills/ directory" 
 check "a hidden shared skill carries its Codex policy" \
     "grep -qx '  allow_implicit_invocation: false' '$H/.agents/skills/ci-fix/agents/openai.yaml'"
 # Defect: the Claude Code skills change with the move: a Codex file lands in
-# them, or they stop being the generated copies.
-check "~/.claude/skills/ is global/skills/" "diff -r '$REPO_ROOT/global/skills' '$H/.claude/skills' > /dev/null"
-check "the project .claude/skills/ is project/.claude/skills/" \
-    "diff -r '$REPO_ROOT/project/.claude/skills' '$P/.claude/skills' > /dev/null"
+# them, or they stop matching the staged sources.
+stage_claude_skills "$REPO_ROOT" global "$WORK/staged-global-skills"
+stage_claude_skills "$REPO_ROOT" project "$WORK/staged-project-skills"
+check "~/.claude/skills/ matches staged global skills" "diff -r '$WORK/staged-global-skills' '$H/.claude/skills' > /dev/null"
+check "the project .claude/skills/ matches staged project skills" \
+    "diff -r '$WORK/staged-project-skills' '$P/.claude/skills' > /dev/null"
 # Defect: verify does not compare the shared skills, so a stale copy passes.
 check "verify reports the shared skills in sync" \
     "grep -q 'SYNC: ~/.agents/skills/ci-fix/SKILL.md' '$OUT' && grep -q 'SYNC: project/.agents/skills/git-status/agents/openai.yaml' '$OUT'"

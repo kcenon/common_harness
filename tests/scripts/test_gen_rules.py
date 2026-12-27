@@ -21,8 +21,7 @@ gen = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = gen
 spec.loader.exec_module(gen)
 
-TREES = (gen.RULE_DIR, gen.CLAUDE_RULE_DIR, gen.CLAUDE_RULES_OUT, gen.CLAUDE_REFERENCE_OUT,
-         "core/instructions")
+TREES = (gen.RULE_DIR, gen.CLAUDE_RULE_DIR, "core/instructions")
 FILES = ("project/AGENTS.md",)
 TEMPLATE = gen.INSTRUCTION_FILES[0]
 
@@ -108,7 +107,7 @@ class CommittedTreeTests(unittest.TestCase):
         # apply the rule to different files. Read without the generator's
         # parser, so a parser bug cannot hide itself.
         rules = rule_files()
-        self.assertGreaterEqual(len(rules), 20)
+        self.assertGreaterEqual(len(rules), 16)
         for rel in gen.INSTRUCTION_FILES:
             rows = section_rows((REPO / rel).read_text(encoding="utf-8"))
             self.assertEqual(len(rows), len(rules), rel)
@@ -124,9 +123,7 @@ class CommittedTreeTests(unittest.TestCase):
         # Code loads it at launch (no paths:) or on every matching file.
         reference = {p.relative_to(REPO / gen.RULE_DIR / gen.REFERENCE_SUBDIR).as_posix()
                      for p in (REPO / gen.RULE_DIR / gen.REFERENCE_SUBDIR).rglob("*") if p.is_file()}
-        claude_reference = {p.relative_to(REPO / gen.CLAUDE_REFERENCE_OUT).as_posix()
-                            for p in (REPO / gen.CLAUDE_REFERENCE_OUT).rglob("*") if p.is_file()}
-        self.assertEqual(reference, claude_reference)
+        self.assertGreater(len(reference), 0)
         self.assertFalse((REPO / gen.CLAUDE_RULES_OUT / gen.REFERENCE_SUBDIR).exists())
 
 
@@ -145,13 +142,11 @@ class DriftTests(Sandbox):
         self.assertIn(TEMPLATE, err)
 
     def test_new_rule_without_regeneration_fails(self):
-        # Defect: a rule is added to core/rules/ and neither the table nor
-        # the Claude copy is written.
+        # Defect: a rule is added to core/rules/ and the table is not updated.
         self.write(f"{gen.RULE_DIR}/coding/new-rule.md",
                    '---\nalwaysApply: false\npaths: ["**/*.zig"]\n---\n\n# New Rule\n')
         code, err = run(self.root, "--check")
         self.assertEqual(code, 2)
-        self.assertIn(f"{gen.CLAUDE_RULES_OUT}/coding/new-rule.md: missing", err)
         self.assertIn("project/AGENTS.md", err)
 
     def test_changed_paths_without_regeneration_fail(self):
@@ -162,31 +157,12 @@ class DriftTests(Sandbox):
         self.assertEqual(code, 2)
         self.assertIn(TEMPLATE, err)
 
-    def test_hand_edit_of_claude_copy_fails(self):
-        # Defect: the installed Claude rule is edited in project/.claude/ and
-        # drifts from the text every other tool reads.
-        self.edit(f"{gen.CLAUDE_RULES_OUT}/coding/essentials.md", "# Coding Essentials", "# Edited")
-        code, err = run(self.root, "--check")
-        self.assertEqual(code, 2)
-        self.assertIn("coding/essentials.md: differs", err)
-
-    def test_file_without_source_fails(self):
-        # Defect: a rule is added straight to project/.claude/rules/ and no
-        # other tool ever sees it.
-        self.write(f"{gen.CLAUDE_REFERENCE_OUT}/stray.md", "# Stray\n")
-        code, err = run(self.root, "--check")
-        self.assertEqual(code, 2)
-        self.assertIn("stray.md: no file in", err)
-
     def test_write_mode_repairs_a_hand_edit(self):
-        self.edit(f"{gen.CLAUDE_RULES_OUT}/coding/essentials.md", "# Coding Essentials", "# Edited")
         row = section_rows((self.root / "project/AGENTS.md").read_text(encoding="utf-8"))[0]
         self.edit("project/AGENTS.md", row + "\n", "")
         self.assertEqual(run(self.root)[0], 0)
         code, err = run(self.root, "--check")
         self.assertEqual(code, 0, err)
-        self.assertEqual((self.root / gen.CLAUDE_RULES_OUT / "coding/essentials.md").read_bytes(),
-                         (REPO / gen.RULE_DIR / "coding/essentials.md").read_bytes())
 
 
 class SourceTests(Sandbox):

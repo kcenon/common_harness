@@ -20,10 +20,12 @@
 #   -ResetSettings   remove ~/.claude/settings.json as well (after its backup),
 #                    so your own keys (model, theme, ...) are not carried over
 # The environment variables of install.ps1 (INSTALL_TOOLS, AGENT_LANGUAGE,
-# CONTENT_LANGUAGE, INSTALL_GUARD_ASK_MODE, ...) reach it as well.
+# CONTENT_LANGUAGE, ...) reach it as well.
 #
 # What is removed, the path set and the exit status are as in
-# clean-install.sh; see its header. The path set comes from install.ps1 run
+# clean-install.sh; see its header. A target counts as installed only when its
+# install manifest exists, and one that is not installed again keeps the files
+# at installer paths that its manifest does not track (#1120). The path set comes from install.ps1 run
 # once into a scratch HOME (and CODEX_HOME) under the temp directory, with a
 # stub claude command on PATH and the answers "1" (global only) and "n" (no
 # npm packages), so the run writes nowhere else and downloads nothing.
@@ -53,9 +55,6 @@ function Stop-Run {
 # Every check that can refuse the run comes before the first change.
 if ($PSBoundParameters.ContainsKey('BackupDir') -and -not $BackupDir) { Stop-Run '-BackupDir needs a directory' 2 }
 if ($env:UNINSTALL_TOOL) { Stop-Run 'UNINSTALL_TOOL is set, which makes install.ps1 uninstall; unset it' 2 }
-if ($env:INSTALL_GUARD_ASK_MODE -and $env:INSTALL_GUARD_ASK_MODE -cnotin @('ask', 'resolve', 'auto')) {
-    Stop-Run "the guard ask mode must be ask, resolve or auto, not '$env:INSTALL_GUARD_ASK_MODE'" 2
-}
 
 Import-Module (Join-Path $ScriptDir 'lib' 'InstallPrompts.psm1') -Force -DisableNameChecking
 # The tools install.ps1 will install, by its own rule (#1083).
@@ -67,11 +66,26 @@ try {
 $installTools = $choice.Tools
 
 $roots = [ordered]@{
-    claude = Join-Path $HOME '.claude'
-    codex  = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' })
-    agents = Join-Path $HOME '.agents'
+    claude      = Join-Path $HOME '.claude'
+    codex       = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' })
+    gemini      = $(if ($env:GEMINI_HOME) { $env:GEMINI_HOME } else { Join-Path $HOME '.gemini' })
+    antigravity = $(if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME } else { Join-Path (Join-Path $HOME '.gemini') 'config' })
+    agents      = Join-Path $HOME '.agents'
 }
-$labels = @{ claude = 'Claude Code'; codex = 'Codex CLI'; agents = 'Shared tree' }
+$labels = @{
+    claude      = 'Claude Code'
+    codex       = 'Codex CLI'
+    gemini      = 'Gemini CLI'
+    antigravity = 'Antigravity CLI'
+    agents      = 'Shared tree'
+}
+$manifests = @{
+    claude      = '.install-manifest.json'
+    codex       = '.install-manifest.json'
+    gemini      = '.install-manifest.json'
+    antigravity = '.install-manifest-agy.json'
+    agents      = '.install-manifest.json'
+}
 
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "claude-clean-install-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $work -Force | Out-Null
@@ -90,9 +104,10 @@ function Invoke-PathProbe {
     }
     $set = @{
         HOME = $probeHome; USERPROFILE = $probeHome; CODEX_HOME = (Join-Path $probeHome '.codex')
+        GEMINI_HOME = (Join-Path $probeHome '.gemini'); ANTIGRAVITY_HOME = (Join-Path $probeHome '.gemini' 'config')
         PATH = "$probeBin$([System.IO.Path]::PathSeparator)$env:PATH"
         AGENT_LANGUAGE = 'english'; CONTENT_LANGUAGE = 'english'; CREATE_LOCAL = 'n'
-        INSTALL_TOOLS = $null; INSTALL_CODEX = $null; UNINSTALL_TOOL = $null; INSTALL_GUARD_ASK_MODE = $null
+        INSTALL_TOOLS = $null; INSTALL_CODEX = $null; UNINSTALL_TOOL = $null
         PROJECT_DIR = $null; MANIFEST_PATH = $null; BOOTSTRAP_FORCE = $null
     }
     $saved = @{}
@@ -102,7 +117,7 @@ function Invoke-PathProbe {
     }
     Write-Host 'Finding the paths the installer writes (a test install into a scratch HOME)...'
     try {
-        $log = "1`nn`n" | & $Pwsh -NoProfile -File (Join-Path $ScriptDir 'install.ps1') -Tools 'claude,codex' 2>&1 | Out-String
+        $log = "1`nn`n" | & $Pwsh -NoProfile -File (Join-Path $ScriptDir 'install.ps1') -Tools 'claude,codex,gemini,antigravity' 2>&1 | Out-String
         $code = $LASTEXITCODE
     } finally {
         foreach ($name in $set.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
@@ -150,20 +165,21 @@ function Test-TargetPath {
     return @{ Rel = $rel; Why = '' }
 }
 
-# Get-TargetList <target> <root> <probe root>: @{ Found; Remove; Keep; Settings }.
-# Only the manifest's keys, the probe's keys, <key>.claude-config beside each
-# and the fixed names are looked at: no directory is listed, apart from the
-# root's own entries for settings.json.uninstalled.
+# Get-TargetList <target> <root> <probe root> <installed again>:
+# @{ Found; Remove; Keep; Settings }. Only the manifest's keys, the probe's
+# keys, <key>.claude-config beside each and the fixed names are looked at: no
+# directory is listed, apart from the root's own entries for
+# settings.json.uninstalled.
 function Get-TargetList {
-    param([string]$Target, [string]$Root, [string]$ProbeRoot)
-    $manifest = Join-Path $Root '.install-manifest.json'
+    param([string]$Target, [string]$Root, [string]$ProbeRoot, [bool]$Again, [string]$ManifestName = '.install-manifest.json')
+    $manifest = Join-Path $Root $ManifestName
     $tracked = @()
     if (Test-Path -LiteralPath $manifest -PathType Leaf) {
         try { $tracked = Get-ManifestKeys $manifest } catch {
             Stop-Run "the install manifest cannot be read: $manifest ($_); nothing was changed."
         }
     }
-    $probeManifest = Join-Path $ProbeRoot '.install-manifest.json'
+    $probeManifest = Join-Path $ProbeRoot $ManifestName
     $pathSet = if (Test-Path -LiteralPath $probeManifest -PathType Leaf) { Get-ManifestKeys $probeManifest } else { @() }
     $names = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     foreach ($n in @($tracked) + @($pathSet)) { $null = $names.Add($n) }
@@ -176,14 +192,25 @@ function Get-TargetList {
                 ForEach-Object { $null = $names.Add($_.Name) }
         }
     }
-    $found = (Test-Path -LiteralPath $manifest -PathType Leaf) -or
-        [bool](@($pathSet | Where-Object { Test-Path -LiteralPath (Join-Path $Root $_) -PathType Leaf }).Count)
+    # Only the manifest says this repository installed the target: a tool keeps
+    # its own settings at some of the installer's paths (#1120).
+    $found = Test-Path -LiteralPath $manifest -PathType Leaf
+    # A target installed again loses every file at an installer path, since the
+    # installer's version takes its place. One that is not installed again keeps
+    # a file there that the manifest does not track: nothing would replace it.
+    $untracked = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    if (-not $Again) {
+        foreach ($n in @($pathSet)) { $null = $untracked.Add($n) }
+        foreach ($n in @($tracked)) { $null = $untracked.Remove($n) }
+    }
     $remove = [System.Collections.Generic.List[string]]::new()
     $keep = [System.Collections.Generic.List[string]]::new()
     foreach ($n in ($names | Sort-Object -CaseSensitive -Culture '')) {
         $r = Test-TargetPath $Root $n
         if ($null -eq $r.Why) { continue }
-        if ($r.Why) { $keep.Add("$($r.Rel)`t$($r.Why)") } else { $remove.Add($r.Rel) }
+        if ($r.Why) { $keep.Add("$($r.Rel)`t$($r.Why)") }
+        elseif ($untracked.Contains($n)) { $keep.Add("$($r.Rel)`tnot installed by this repository, and the tool is not installed again") }
+        else { $remove.Add($r.Rel) }
     }
     $settings = $false
     if ($Target -eq 'claude') {
@@ -192,15 +219,22 @@ function Get-TargetList {
         elseif ($r.Why) { $keep.Add("settings.json`t$($r.Why), so it is not backed up") }
     }
     if ((Test-Path -LiteralPath $manifest -PathType Leaf) -and -not (Get-Item -LiteralPath $manifest -Force).LinkType) {
-        $remove.Add('.install-manifest.json')
+        $remove.Add($ManifestName)
     }
     return @{ Found = $found; Remove = $remove; Keep = $keep; Settings = $settings }
 }
 
 try {
     $probeHome = Invoke-PathProbe
+    $probeRoots = @{
+        claude      = Join-Path $probeHome '.claude'
+        codex       = Join-Path $probeHome '.codex'
+        gemini      = Join-Path $probeHome '.gemini'
+        antigravity = Join-Path $probeHome '.gemini' 'config'
+        agents      = Join-Path $probeHome '.agents'
+    }
 
-    # Which targets are cleaned, and the lists. Order: claude, codex, agents.
+    # Which targets are cleaned, and the lists. Order: claude, codex, gemini, antigravity, agents.
     $state = [ordered]@{}
     $removeList = [System.Collections.Generic.List[object]]::new()
     $backupList = [System.Collections.Generic.List[object]]::new()
@@ -208,8 +242,8 @@ try {
     $settingsFile = $null
     $settingsDropped = $false
     foreach ($t in $roots.Keys) {
-        $list = Get-TargetList $t $roots[$t] (Join-Path $probeHome ".$t")
         $selected = if ($t -eq 'agents') { $true } else { Test-InstallTool $installTools $t }
+        $list = Get-TargetList $t $roots[$t] $probeRoots[$t] $selected $manifests[$t]
         $cleaned = $list.Found -or $selected
         $state[$t] = @{ Found = $list.Found; Selected = $selected; Cleaned = $cleaned }
         if (-not $cleaned) { continue }
@@ -241,7 +275,7 @@ try {
     Write-Host ''
     Write-Host 'Clean install'
     if ($choice.Source -eq 'detected') {
-        Write-Host "  Tools to install: $installTools (found on this machine; choose with -Tools claude,codex)"
+        Write-Host "  Tools to install: $installTools (found on this machine; choose with -Tools claude,codex,gemini,antigravity)"
     } else {
         Write-Host "  Tools to install: $installTools"
     }
@@ -250,7 +284,7 @@ try {
         $what = if (-not $s.Cleaned) { 'nothing installed, left alone' }
             elseif ($s.Selected) { 'cleaned and installed again' }
             else { 'cleaned and NOT installed again (not in the tool selection)' }
-        Write-Host ('  {0,-12} {1}  installed: {2}  -> {3}' -f $labels[$t], $roots[$t], $(if ($s.Found) { 'yes' } else { 'no' }), $what)
+        Write-Host ('  {0,-15} {1}  installed: {2}  -> {3}' -f $labels[$t], $roots[$t], $(if ($s.Found) { 'yes' } else { 'no' }), $what)
     }
     Write-Host ''
     Write-Host "Files to back up and remove ($($removeList.Count)):"
@@ -272,11 +306,11 @@ try {
             Write-Host "  $(Join-Path $roots[$e[0]] $rel) ($why)"
         }
     }
-    foreach ($t in 'claude', 'codex') {
+    foreach ($t in 'claude', 'codex', 'gemini', 'antigravity') {
         if ($state[$t].Found -and -not $state[$t].Selected) {
             Write-Host ''
-            Write-Host "WARNING: $($labels[$t]) is installed but not in the tool selection: its files are removed and"
-            Write-Host "  not installed again. Add $t to -Tools to keep it."
+            Write-Host "WARNING: $($labels[$t]) is installed but not in the tool selection: the files this repository"
+            Write-Host "  installed for it are removed and not installed again. Add $t to -Tools to keep it."
         }
     }
     Write-Host ''
@@ -359,14 +393,10 @@ try {
     Write-Host ''
     if ($backupList.Count -gt 0) {
         Write-Host "Clean install done. The previous files are in $backup"
-        Write-Host '  (claude/, codex/, agents/ hold paths relative to ~/.claude, the Codex home and ~/.agents).'
+        Write-Host '  (claude/, codex/, gemini/, antigravity/, agents/ hold paths relative to ~/.claude, the Codex home, the Gemini home, the Antigravity home and ~/.agents).'
         Write-Host "  To put one back: Copy-Item `"$(Join-Path $backup 'claude' '<path>')`" `"$(Join-Path $roots['claude'] '<path>')`""
     } else {
         Write-Host 'Clean install done. There was nothing to back up.'
-    }
-    if (Test-InstallTool $installTools 'codex') {
-        Write-Host 'Codex CLI: config.toml and hooks.json were written new, so trust the hook again: start codex,'
-        Write-Host '  open /hooks and trust the PreToolUse hook.'
     }
     exit $rc
 } finally {

@@ -189,4 +189,4 @@ Once `common-harness` is enabled at the session level, every agent definition th
 - [common_harness Repository](https://github.com/kcenon/common_harness)
 - [AD-SDLC Repository](https://github.com/kcenon/claude_code_agent)
 - [Skills List (plugin)](../plugin/skills/)
-- [Rules List](../project/.claude/rules/)
+- [Rules List](../core/rules/)

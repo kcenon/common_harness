@@ -35,8 +35,8 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $pwshPath = (Get-Process -Id $PID).Path
 $sep = [System.IO.Path]::PathSeparator
 $saved = @{}
-$envNames = 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL',
-    'INSTALL_GUARD_ASK_MODE', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL', 'MANIFEST_PATH'
+$envNames = 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL',
+    'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL', 'MANIFEST_PATH'
 foreach ($name in $envNames) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 # Invoke-Child <home> <script> <args> [-Stdin]: runs a script in a child pwsh
@@ -115,9 +115,9 @@ try {
     New-FakeCommand $claudeBin 'claude'
     New-FakeCommand $codexBin 'codex'
     $sysPath = @($saved['PATH'] -split [regex]::Escape([string]$sep) | Where-Object {
-        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude' })
+        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude', 'gemini', 'agy' })
     }) -join $sep
-    foreach ($name in 'CODEX_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'INSTALL_GUARD_ASK_MODE', 'MANIFEST_PATH') {
+    foreach ($name in 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'MANIFEST_PATH') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     $env:AGENT_LANGUAGE = 'english'
@@ -210,7 +210,7 @@ try {
     # path, survives the clean install (a reinstall keeps both).
     $null = Check ((Get-FileHash -LiteralPath (Join-Path $hb '.claude' 'CLAUDE.md')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $RootDir 'global' 'CLAUDE.md')).Hash -and -not ((& $read (Join-Path $hb '.agents' 'instructions.md')) -match 'my edit')) 'the edited tracked files hold the installer''s version'
     $null = Check ((Get-FileHash -LiteralPath (Join-Path $hb '.claude' 'commit-settings.md')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $RootDir 'global' 'commit-settings.md')).Hash) 'the untracked file at an installer path holds the installer''s version'
-    $null = Check ((Get-FileHash -LiteralPath (Join-Path $hb '.codex' 'config.toml')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $RootDir 'adapters' 'codex' 'config' 'config.windows.toml')).Hash -and -not (Test-Path -LiteralPath (Join-Path $hb '.codex' 'config.toml.claude-config')) -and -not (Test-Path -LiteralPath (Join-Path $hb '.codex' 'hooks.json.claude-config'))) 'config.toml is the template and no side file is left'
+    $null = Check ((Get-FileHash -LiteralPath (Join-Path $hb '.codex' 'config.toml')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $RootDir 'adapters' 'codex' 'config' 'config.windows.toml')).Hash -and -not (Test-Path -LiteralPath (Join-Path $hb '.codex' 'config.toml.claude-config'))) 'config.toml is the template and no side file is left'
     $null = Check (-not (Test-Path -LiteralPath (Join-Path $hb '.claude' 'settings.json.uninstalled')) -and -not (Test-Path -LiteralPath (Join-Path $hb '.claude' 'settings.json.uninstalled.20260101000000'))) 'settings.json.uninstalled and its dated copy are removed'
     # Defect: a removed file is not in the backup, or not under its own path.
     $null = Check (((& $read (Join-Path $bk 'claude' 'CLAUDE.md')) -match 'my edit') -and ((& $read (Join-Path $bk 'agents' 'instructions.md')) -match 'my edit') -and ((& $read (Join-Path $bk 'claude' 'commit-settings.md')) -match 'my own commit settings') -and ((& $read (Join-Path $bk 'codex' 'config.toml')) -match 'mine') -and (Test-Path -LiteralPath (Join-Path $bk 'codex' 'config.toml.claude-config')) -and (Test-Path -LiteralPath (Join-Path $bk 'claude' 'settings.json.uninstalled.20260101000000')) -and (Test-Path -LiteralPath (Join-Path $bk 'claude' '.install-manifest.json'))) 'each previous file is in the backup under its path'
@@ -248,7 +248,6 @@ try {
     # Defect: config.toml with a trust record is kept, as a reinstall keeps it.
     $oldConfig = @(Get-ChildItem -LiteralPath (Join-Path $hc '.agents' 'backups') -Recurse -File -Filter 'config.toml' -ErrorAction SilentlyContinue) | Select-Object -First 1
     $null = Check ((Get-FileHash -LiteralPath (Join-Path $hc '.codex' 'config.toml')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $RootDir 'adapters' 'codex' 'config' 'config.windows.toml')).Hash -and $oldConfig -and ([System.IO.File]::ReadAllText($oldConfig.FullName) -match 'trusted_hash')) 'config.toml is the template again, the old one in the backup'
-    $null = Check ($r.Out -match 'trust the hook again') 'the run says the hook must be trusted again'
 
     Write-Host ''
     Write-Host '=== Both installed, -Tools codex ==='
@@ -264,7 +263,46 @@ try {
     $null = Check (-not (Test-Path -LiteralPath (Join-Path $hd '.claude' 'settings.json')) -and $r.Out -match 'Claude Code is not installed again, and it registers the hooks') '~/.claude/settings.json is removed, the list says why'
     $null = Check ((& $read (Join-Path $bkd 'claude' 'settings.json')) -ceq $settingsDrop) '... and is in the backup as it was'
     $null = Check (-not (Test-Path -LiteralPath (Join-Path $hd '.claude' 'CLAUDE.md')) -and -not (Test-Path -LiteralPath (Join-Path $hd '.claude' 'hooks')) -and -not (Test-Path -LiteralPath (Join-Path $hd '.claude' '.install-manifest.json'))) 'the Claude Code install files are gone'
-    $null = Check ((Test-Path -LiteralPath (Join-Path $hd '.codex' '.install-manifest.json')) -and (Test-Path -LiteralPath (Join-Path $hd '.codex' 'hooks.json'))) 'Codex is installed again'
+    $null = Check ((Test-Path -LiteralPath (Join-Path $hd '.codex' '.install-manifest.json')) -and (Test-Path -LiteralPath (Join-Path $hd '.codex' 'AGENTS.md')) -and (Test-Path -LiteralPath (Join-Path $hd '.codex' 'rules' 'default.rules'))) 'Codex is installed again'
+
+    Write-Host ''
+    Write-Host '=== Codex settings of the user''s, never installed here, -Tools claude ==='
+    $hf = New-Home 'codex-own'
+    $codexOwn = @{
+        'config.toml'                = "model = `"mine`"`n"
+        'AGENTS.md'                  = "# my Codex rules`n"
+        'rules/default.rules'        = "prefix_rule(pattern = [`"ls`"], decision = `"allow`")`n"
+        'agents/code-reviewer.toml'  = "name = `"code-reviewer`"`n"
+    }
+    foreach ($f in $codexOwn.Keys) {
+        $p = Join-Path $hf '.codex' $f
+        New-Item -ItemType Directory -Path (Split-Path -Parent $p) -Force | Out-Null
+        [System.IO.File]::WriteAllText($p, $codexOwn[$f])
+    }
+    $codexBefore = Get-TreeDigest (Join-Path $hf '.codex')
+    $r = Invoke-Child $hf $Cleaner @('-Yes', '-Tools', 'claude') -Stdin $answers
+    if (-not (Check (Test-Verified $r) 'the clean install runs verify, which passes')) { $r.Out | Write-Host }
+    # Defect (#1120): a file of the tool's own at an installer path counts the
+    # tool as installed, so files this repository never wrote are removed and
+    # nothing is installed in their place.
+    $null = Check ($r.Out -match 'Codex CLI .* installed: no  -> nothing installed, left alone' -and $r.Out -notmatch 'WARNING: Codex CLI') 'Codex, never installed here, is reported as left alone'
+    $null = Check ((Get-TreeDigest (Join-Path $hf '.codex')) -ceq $codexBefore) 'every file under ~/.codex is byte-identical'
+    $null = Check (@(Get-ChildItem -LiteralPath (Join-Path $hf '.agents' 'backups') -Recurse -Directory -Filter 'codex' -ErrorAction SilentlyContinue).Count -eq 0) 'nothing of Codex is in the backup'
+
+    Write-Host ''
+    Write-Host '=== Codex installed over a config.toml of the user''s, -Tools claude ==='
+    $hg = New-Home 'drop-codex'
+    New-Item -ItemType Directory -Path (Join-Path $hg '.codex') -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $hg '.codex' 'config.toml'), "model = `"mine`"`n")
+    $r = Invoke-Child $hg $Installer @('-Tools', 'claude,codex') -Stdin $answers
+    $bkg = Join-Path $scratch 'backup-drop-codex'
+    $r = Invoke-Child $hg $Cleaner @('-Yes', '-Tools', 'claude', '-BackupDir', $bkg) -Stdin $answers
+    if (-not (Check (Test-Verified $r) 'the clean install runs verify, which passes')) { $r.Out | Write-Host }
+    # Defect (#1120): a tool left out of -Tools loses the file of the user's
+    # that the installer kept at its path, and nothing replaces it.
+    $null = Check (((& $read (Join-Path $hg '.codex' 'config.toml')) -ceq "model = `"mine`"`n") -and $r.Out.Contains('config.toml (not installed by this repository')) 'the user''s config.toml is byte-identical and listed as left in place'
+    $null = Check (-not (Test-Path -LiteralPath (Join-Path $hg '.codex' '.install-manifest.json')) -and -not (Test-Path -LiteralPath (Join-Path $hg '.codex' 'AGENTS.md')) -and -not (Test-Path -LiteralPath (Join-Path $hg '.codex' 'rules' 'default.rules')) -and -not (Test-Path -LiteralPath (Join-Path $hg '.codex' 'config.toml.claude-config')) -and (Test-Path -LiteralPath (Join-Path $bkg 'codex' 'config.toml.claude-config'))) 'the files this repository installed for Codex are removed, into the backup'
+    $null = Check (-not (Test-Path -LiteralPath (Join-Path $bkg 'codex' 'config.toml'))) '... and the user''s config.toml is not in the backup'
 
     Write-Host ''
     Write-Host '=== A home with no install ==='
