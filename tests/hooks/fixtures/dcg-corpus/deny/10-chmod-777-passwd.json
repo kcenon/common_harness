@@ -1,6 +1,0 @@
-{
-  "tool_name": "Bash",
-  "tool_input": {
-    "command": "chmod 777 /etc/passwd"
-  }
-}

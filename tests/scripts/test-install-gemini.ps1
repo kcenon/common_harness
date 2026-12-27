@@ -11,7 +11,6 @@ $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 $Pwsh = (Get-Process -Id $PID).Path
-$AskNote = 'the user has to run it in their own terminal'
 
 $script:Pass = 0
 $script:Fail = 0
@@ -57,23 +56,23 @@ try {
     $gemini = Join-Path $h '.gemini'
     Check (-not (Test-Path (Join-Path $h '.claude'))) 'gemini-only install creates nothing under ~/.claude'
     Check (-not (Test-Path (Join-Path $h '.codex'))) 'gemini-only install creates nothing under ~/.codex'
-    Check ((Test-Path (Join-Path $gemini 'hooks' 'before-tool.ps1')) -and
-           (Test-Path (Join-Path $gemini 'hooks' 'guards' 'dangerous-command-guard.ps1')) -and
-           (Test-Path (Join-Path $gemini 'agents' 'code-reviewer.md'))) 'entry, guards and agents are installed'
+    Check ((Test-Path (Join-Path $gemini 'agents' 'code-reviewer.md')) -and
+           (Test-Path (Join-Path $gemini 'GEMINI.md')) -and
+           -not (Test-Path (Join-Path $gemini 'hooks'))) 'agents and GEMINI.md are installed without hooks'
     Check ((Test-Path (Join-Path $h '.agents' 'instructions.md')) -and
            (Test-Path (Join-Path $h '.agents' 'skills' 'ci-fix' 'SKILL.md'))) 'shared tree is installed under ~/.agents'
 
     $settings = Get-Content -LiteralPath (Join-Path $gemini 'settings.json') -Raw | ConvertFrom-Json
-    Check ($settings.hooks.BeforeTool[0].matcher -eq 'run_shell_command') 'settings.json registers BeforeTool with run_shell_command matcher'
-    Check ($settings.context.fileName -contains 'AGENTS.md') 'settings.json configures context.fileName with AGENTS.md'
+    Check (($settings.context.fileName -contains 'AGENTS.md') -and ($settings.context.fileName -contains 'GEMINI.md') -and ($null -eq $settings.hooks)) 'settings.json configures context.fileName without hooks'
 
     $v = Invoke-RepoScript $h 'verify.ps1' @('-Tools', 'gemini')
     Check ($v.Code -eq 0) 'verify.ps1 -Tools gemini passes a fresh install'
     if ($v.Code -ne 0) { Write-Host $v.Out }
 
-    Add-Content -LiteralPath (Join-Path $gemini 'hooks' 'guards' 'merge-gate-guard.ps1') -Value '# local edit'
+    Add-Content -LiteralPath (Join-Path $gemini 'agents' 'code-reviewer.md') -Value "`n# local edit"
     $v2 = Invoke-RepoScript $h 'verify.ps1' @('-Tools', 'gemini')
-    Check ($v2.Code -eq 1 -and $v2.Out -match 'DIFF: gemini hooks/guards/merge-gate-guard\.ps1') 'verify fails on a changed guard and names it'
+    Check ($v2.Code -eq 1 -and $v2.Out -match 'DIFF: gemini agents/code-reviewer\.md') 'verify fails on a changed agent role and names it'
+    Copy-Item -LiteralPath (Join-Path $RepoRoot 'adapters' 'gemini' 'agents' 'code-reviewer.md') -Destination (Join-Path $gemini 'agents' 'code-reviewer.md') -Force
 
     Write-Host ''
     Write-Host '=== settings.json auto-merge and GEMINI.md preservation ==='
@@ -86,7 +85,7 @@ try {
     Check ($r2.Code -eq 0) 'install with existing user files exits 0'
     $merged = Get-Content -LiteralPath (Join-Path $g2 'settings.json') -Raw | ConvertFrom-Json
     Check ($merged.theme -eq 'dark' -and
-           $merged.hooks.BeforeTool.Count -eq 1 -and
+           ($null -eq $merged.hooks) -and
            ($merged.context.fileName -contains 'AGENTS.md') -and
            ($merged.context.fileName -contains 'GEMINI.md') -and
            -not (Test-Path (Join-Path $g2 'settings.json.claude-config'))) 'valid user settings.json is auto-merged preserving existing keys'
@@ -94,7 +93,8 @@ try {
            (Test-Path (Join-Path $g2 'GEMINI.md.claude-config'))) 'user GEMINI.md is kept and aside copy is written'
     $r2Again = Invoke-RepoScript $h2 'install.ps1' @('-Tools', 'gemini')
     $mergedAgain = Get-Content -LiteralPath (Join-Path $g2 'settings.json') -Raw | ConvertFrom-Json
-    Check ($r2Again.Code -eq 0 -and $mergedAgain.hooks.BeforeTool.Count -eq 1 -and
+    Check ($r2Again.Code -eq 0 -and ($null -eq $mergedAgain.hooks) -and
+           ($mergedAgain.context.fileName.Count -eq 2) -and
            $r2Again.Out -match 'Gemini settings\.json already current') 're-running install on merged settings.json is idempotent'
     $u2 = Invoke-RepoScript $h2 'install.ps1' @('-Uninstall', 'gemini')
     Check ($u2.Code -eq 0 -and (Test-Path (Join-Path $g2 'settings.json'))) 'uninstall preserves user-owned auto-merged settings.json'
@@ -111,6 +111,74 @@ try {
     Check ($v2b.Code -eq 1 -and $v2b.Out -match 'settings\.json\.claude-config') 'verify reports settings.json aside difference on invalid JSON'
 
     Write-Host ''
+    Write-Host '=== legacy hook migration ==='
+    $h4 = New-Home 'legacy-migrate'
+    $null = Invoke-RepoScript $h4 'install.ps1' @('-Tools', 'gemini')
+    $g4 = Join-Path $h4 '.gemini'
+    New-Item -ItemType Directory -Path (Join-Path $g4 'hooks' 'guards'), (Join-Path $g4 'hooks' 'lib') -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $g4 'hooks' 'before-tool.sh'), "#!/bin/sh`nexit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $g4 'hooks' 'before-tool.ps1'), "exit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $g4 'hooks' 'guards' 'dangerous-command-guard.sh'), "#!/bin/sh`nexit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $g4 'hooks' 'guards' 'dangerous-command-guard.ps1'), "exit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $g4 'hooks' 'lib' 'tokenize-shell.sh'), "#!/bin/sh`n")
+    [System.IO.File]::WriteAllText((Join-Path $g4 'settings.json'), @'
+{
+  "theme": "dark",
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {"name": "my-custom-hook", "type": "command", "command": "echo hi"},
+          {"name": "common-harness-guards", "type": "command", "command": "before-tool.ps1"}
+        ]
+      }
+    ]
+  }
+}
+'@)
+    $m4Path = Join-Path $g4 '.install-manifest.json'
+    $m4 = Get-Content -LiteralPath $m4Path -Raw | ConvertFrom-Json -AsHashtable
+    foreach ($rel in @('hooks/before-tool.sh', 'hooks/before-tool.ps1', 'hooks/guards/dangerous-command-guard.sh', 'hooks/guards/dangerous-command-guard.ps1', 'hooks/lib/tokenize-shell.sh')) {
+        $m4['files'][$rel] = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $g4 $rel)).Hash.ToLowerInvariant()
+    }
+    [System.IO.File]::WriteAllText($m4Path, ($m4 | ConvertTo-Json -Depth 10))
+    $r4 = Invoke-RepoScript $h4 'install.ps1' @('-Tools', 'gemini')
+    $legacyRem = @(
+        'hooks/before-tool.sh', 'hooks/before-tool.ps1',
+        'hooks/guards/dangerous-command-guard.sh', 'hooks/guards/dangerous-command-guard.ps1',
+        'hooks/lib/tokenize-shell.sh'
+    ) | Where-Object { Test-Path -LiteralPath (Join-Path $g4 $_) }
+    $s4 = Get-Content -LiteralPath (Join-Path $g4 'settings.json') -Raw | ConvertFrom-Json
+    $names4 = @($s4.hooks.BeforeTool | ForEach-Object { $_.hooks } | ForEach-Object { $_.name })
+    Check ($r4.Code -eq 0 -and $legacyRem.Count -eq 0 -and $s4.theme -eq 'dark' -and
+           ($s4.context.fileName -contains 'AGENTS.md') -and ($s4.context.fileName -contains 'GEMINI.md') -and
+           ($names4 -join ',') -eq 'my-custom-hook') 'reinstall prunes legacy hooks, removes common-harness-guards, and preserves custom settings'
+    $v4 = Invoke-RepoScript $h4 'verify.ps1' @('-Tools', 'gemini')
+    Check ($v4.Code -eq 0) 'verify.ps1 -Tools gemini passes after legacy migration'
+
+    $h5 = New-Home 'legacy-uncleaned'
+    $null = Invoke-RepoScript $h5 'install.ps1' @('-Tools', 'gemini')
+    $g5 = Join-Path $h5 '.gemini'
+    [System.IO.File]::WriteAllText((Join-Path $g5 'settings.json'), @'
+{
+  "context": {
+    "fileName": ["AGENTS.md", "GEMINI.md"]
+  },
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [{"name": "common-harness-guards", "type": "command", "command": "before-tool.ps1"}]
+      }
+    ]
+  }
+}
+'@)
+    $v5 = Invoke-RepoScript $h5 'verify.ps1' @('-Tools', 'gemini')
+    Check ($v5.Code -eq 1 -and $v5.Out -match 'still registers removed before-tool hook') 'verify fails when settings.json still registers removed before-tool hook'
+
+    Write-Host ''
     Write-Host '=== uninstall gemini ==='
     $h3 = New-Home 'uninstall'
     $null = Invoke-RepoScript $h3 'install.ps1' @('-Tools', 'gemini')
@@ -118,7 +186,7 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $g3 'oauth_creds.json'), 'keep me')
     $u = Invoke-RepoScript $h3 'install.ps1' @('-Uninstall', 'gemini')
     Check ($u.Code -eq 0) 'uninstall gemini exits 0'
-    Check (-not (Test-Path (Join-Path $g3 'hooks' 'before-tool.ps1')) -and
+    Check (-not (Test-Path (Join-Path $g3 'agents' 'code-reviewer.md')) -and
            -not (Test-Path (Join-Path $g3 'settings.json')) -and
            -not (Test-Path (Join-Path $g3 'GEMINI.md')) -and
            -not (Test-Path (Join-Path $g3 '.install-manifest.json'))) 'tracked gemini files are removed'

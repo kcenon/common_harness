@@ -88,8 +88,8 @@ function Test-Dependencies {
     Write-Info "의존성 확인 중..."
 
     # Hard requirements: parity with bootstrap.sh (git + gh). gh backs the
-    # PreToolUse merge/attribution guards and the batch issue/pr scripts, so a
-    # missing gh is a silent-failure trap on Windows just as on Unix (#781).
+    # batch issue/pr scripts, so a missing gh is a silent-failure trap on
+    # Windows just as on Unix (#781).
     $missing = @()
     foreach ($cmd in @('git', 'gh')) {
         if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
@@ -270,16 +270,6 @@ function Deploy-BootstrapHooks {
         Copy-BootstrapHookFiles -SourceDir $hooksLibSrc -DestinationDir $hooksLibDst -Filters @('*.ps1', '*.psm1', '*.sh') -KeyPrefix 'hooks/lib'
     }
 
-    # The core guards (#1077) go to hooks/guards/, where the Claude entries of
-    # the same name dot-source or source them; without them the Bash-channel
-    # guards deny. The libraries the bash guards source keep their installed
-    # place in hooks/lib/, which a core guard reads when no lib/ sits beside it.
-    $guardsSrc = Join-Path $InstallDir 'core' 'guards'
-    if (Test-Path -LiteralPath $guardsSrc -PathType Container) {
-        Copy-BootstrapHookFiles -SourceDir $guardsSrc -DestinationDir (Join-Path $hooksDst 'guards') -Filters @('*.ps1', '*.sh') -KeyPrefix 'hooks/guards'
-        Copy-BootstrapHookFiles -SourceDir (Join-Path $guardsSrc 'lib') -DestinationDir (Join-Path $hooksDst 'lib') -Filters @('*.ps1', '*.sh') -KeyPrefix 'hooks/lib'
-    }
-
     # Shared bash validator libraries used by the deployed Bash hook variants.
     # Mirrors scripts/install.sh so native Windows and WSL/container mounts get
     # the same runtime library set before settings.json is published.
@@ -293,8 +283,6 @@ function Deploy-BootstrapHooks {
     }
 
     $requiredLibs = @(
-        'tokenize-shell.sh',
-        'timeout-wrapper.sh',
         'validate-commit-message.sh',
         'validate-language.sh'
     )
@@ -347,11 +335,6 @@ function Install-BootstrapSettingsAndHooks {
         $retiredKeys = Get-RetiredLocalSettingsKeys -StagedPath $settingsTmp -LivePath $settingsDst
         $carriedKeys = Merge-LocalSettingsKeys -StagedPath $settingsTmp -LivePath $settingsDst
 
-        # The guard ask mode (#1094): INSTALL_GUARD_ASK_MODE (ask, resolve or
-        # auto), else the installed one.
-        $guardMode = if ($env:INSTALL_GUARD_ASK_MODE) { $env:INSTALL_GUARD_ASK_MODE } else { Get-GuardAskModeOfSettings -Path $settingsDst }
-        Set-GuardAskMode -SettingsPath $settingsTmp -Mode $guardMode
-
         $settingsUpdated = Update-ClaudeSettingsJson -SettingsPath $settingsTmp -AgentLang $agentLanguage -ContentLang $contentLanguage
 
         Deploy-BootstrapHooks
@@ -369,9 +352,6 @@ function Install-BootstrapSettingsAndHooks {
     }
     if ($retiredKeys -and $retiredKeys.Count -gt 0) {
         Write-Info "removed retired setting: $($retiredKeys -join ', ')"
-    }
-    if ($guardMode -and $guardMode -ne 'ask') {
-        Write-Info "guard ask mode: $guardMode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."
     }
     if ($settingsUpdated) {
         Write-Ok "settings.json (에이전트: $agentLanguage, 컨텐츠: $contentLanguage) 설치 완료"

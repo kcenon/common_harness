@@ -5,10 +5,10 @@
     The Codex CLI target of scripts/install.ps1 and scripts/verify.ps1 (#1078).
 .DESCRIPTION
     Runs install.ps1 with INSTALL_CODEX against an isolated scratch HOME and
-    checks what the target installs and registers, what it leaves alone
-    (~/.claude, config.toml, a hooks.json it did not write), what verify.ps1
-    reports, and that a Claude-only install is the same with the target
-    present in the repository. Each case names the defect it catches.
+    checks what the target installs, what it leaves alone (~/.claude,
+    config.toml), legacy hook migration cleanup, what verify.ps1 reports, and
+    that a Claude-only install is the same with the target present in the
+    repository. Each case names the defect it catches.
     Run: pwsh -NoProfile -File tests/scripts/test-install-codex.ps1
 #>
 
@@ -17,7 +17,6 @@ $ErrorActionPreference = 'Stop'
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Installer = Join-Path $RootDir 'scripts' 'install.ps1'
 $Verifier = Join-Path $RootDir 'scripts' 'verify.ps1'
-$AskNote = 'the user has to run it in their own terminal'
 
 $script:Passed = 0
 $script:Failed = 0
@@ -111,40 +110,18 @@ try {
     Check ($r.Code -eq 0) 'codex-only install exits 0'
     if ($r.Code -ne 0) { $r.Out | Write-Host }
     Check (-not (Test-Path -LiteralPath (Join-Path $h '.claude'))) 'codex-only install creates nothing under ~/.claude'
-    $guards = @('dangerous-command-guard', 'bash-sensitive-read-guard', 'shell-env-secret-guard', 'merge-gate-guard')
-    $missing = @($guards | Where-Object { -not (Test-Path -LiteralPath (Join-Path $codex 'hooks' 'guards' "$_.ps1")) })
-    Check ((Test-Path -LiteralPath (Join-Path $codex 'hooks' 'pre-tool-use.ps1')) -and $missing.Count -eq 0) 'entry and the four guards are installed'
+    Check ((Test-Path -LiteralPath (Join-Path $codex 'agents' 'code-reviewer.toml')) -and (Test-Path -LiteralPath (Join-Path $codex 'AGENTS.md')) -and (Test-Path -LiteralPath (Join-Path $codex 'rules' 'default.rules')) -and -not (Test-Path -LiteralPath (Join-Path $codex 'hooks')) -and -not (Test-Path -LiteralPath (Join-Path $codex 'hooks.json'))) 'agents, AGENTS.md and rules are installed without hooks'
     # Defect: the installer writes the user's config.toml.
     Check ((Get-FileHash -LiteralPath $config).Hash -eq $configBefore.Hash) 'config.toml is left byte for byte'
-    # Defect: the install notes leave out the trust step.
-    Check ($r.Out -match 'open /hooks') 'install output names the /hooks trust step'
 
-    # Defect: the registered command does not start the installed entry.
-    $cmd = (Get-Content -LiteralPath (Join-Path $codex 'hooks.json') -Raw | ConvertFrom-Json).hooks.PreToolUse[0].hooks[0].command
-    $payload = @{ tool_name = 'Bash'; tool_input = @{ command = 'git clean -fd' }; cwd = $RootDir } | ConvertTo-Json -Compress
-    $errFile = Join-Path $scratch 'err'
-    if ($IsWindows) {
-        # As Codex starts it: cmd.exe /C "<command>", the line passed raw.
-        $inFile = Join-Path $scratch 'in'
-        [System.IO.File]::WriteAllText($inFile, $payload)
-        $p = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /c `"$cmd`"" -RedirectStandardInput $inFile `
-            -RedirectStandardOutput (Join-Path $scratch 'out') -RedirectStandardError $errFile -NoNewWindow -PassThru -Wait
-        $code = $p.ExitCode
-    } else {
-        $payload | & sh -c $cmd 2> $errFile | Out-Null
-        $code = $LASTEXITCODE
-    }
-    Check ($code -eq 2 -and ([System.IO.File]::ReadAllText($errFile)).Contains($AskNote)) 'the registered command runs the entry, which blocks an ask with the note'
-
-    # Defect: verify fails a fresh install for want of trust, or says nothing about it.
     $r = Invoke-Child $h $Verifier @('-CodexOnly')
     Check ($r.Code -eq 0) 'verify.ps1 -CodexOnly passes a fresh install'
-    Check ($r.Out -match 'TRUST: no Codex trust record') 'verify reports that no trust record exists'
 
-    # Defect: verify passes when an installed guard differs from the repository.
-    Add-Content -LiteralPath (Join-Path $codex 'hooks' 'guards' 'merge-gate-guard.ps1') -Value '# local edit'
+    # Defect: verify passes when an installed agent role differs from the repository.
+    Add-Content -LiteralPath (Join-Path $codex 'agents' 'code-reviewer.toml') -Value '# local edit'
     $r = Invoke-Child $h $Verifier @('-CodexOnly')
-    Check ($r.Code -eq 1 -and $r.Out -match 'DIFF: codex hooks/guards/merge-gate-guard.ps1') 'verify fails on a changed guard and names it'
+    Check ($r.Code -eq 1 -and $r.Out -match 'DIFF: codex agents/code-reviewer\.toml') 'verify fails on a changed agent role and names it'
+    Copy-Item -LiteralPath (Join-Path $RootDir 'adapters' 'codex' 'agents' 'code-reviewer.toml') -Destination (Join-Path $codex 'agents' 'code-reviewer.toml') -Force
 
     Write-Host ''
     Write-Host '=== AGENTS.md (shared instructions, #1079) ==='
@@ -178,35 +155,59 @@ try {
     Check ([System.IO.File]::ReadAllText((Join-Path $h4 '.codex' 'AGENTS.md')) -ceq "# My Codex rules`n") 'an AGENTS.md the installer did not write is kept'
 
     Write-Host ''
-    Write-Host '=== hooks.json ownership ==='
-    # Defect: the installer overwrites a hooks.json the user wrote.
+    Write-Host '=== legacy hook migration ==='
+    # Case A: tracked legacy hooks and unedited hooks.json from an earlier install
+    # are pruned automatically on reinstall.
+    $h2 = New-Home 'upgrade'
+    $codex2 = Join-Path $h2 '.codex'
+    $null = Invoke-Child $h2 $Installer -InstallCodex 'only'
+    New-Item -ItemType Directory -Path (Join-Path $codex2 'hooks' 'guards'), (Join-Path $codex2 'hooks' 'lib') -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $codex2 'hooks' 'pre-tool-use.sh'), "#!/bin/sh`nexit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $codex2 'hooks' 'pre-tool-use.ps1'), "exit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $codex2 'hooks' 'guards' 'dangerous-command-guard.sh'), "#!/bin/sh`nexit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $codex2 'hooks' 'guards' 'dangerous-command-guard.ps1'), "exit 0`n")
+    [System.IO.File]::WriteAllText((Join-Path $codex2 'hooks' 'lib' 'tokenize-shell.sh'), "#!/bin/sh`n")
+    [System.IO.File]::WriteAllText((Join-Path $codex2 'hooks.json'), "{`"hooks`":{}}`n")
+    $mPath = Join-Path $codex2 '.install-manifest.json'
+    $m = Get-Content -LiteralPath $mPath -Raw | ConvertFrom-Json -AsHashtable
+    foreach ($rel in @('hooks/pre-tool-use.sh', 'hooks/pre-tool-use.ps1', 'hooks/guards/dangerous-command-guard.sh', 'hooks/guards/dangerous-command-guard.ps1', 'hooks/lib/tokenize-shell.sh', 'hooks.json')) {
+        $m['files'][$rel] = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $codex2 $rel)).Hash.ToLowerInvariant()
+    }
+    [System.IO.File]::WriteAllText($mPath, ($m | ConvertTo-Json -Depth 10))
+    $null = Invoke-Child $h2 $Installer -InstallCodex 'only'
+    $legacyGone = @(
+        'hooks/pre-tool-use.sh', 'hooks/pre-tool-use.ps1',
+        'hooks/guards/dangerous-command-guard.sh', 'hooks/guards/dangerous-command-guard.ps1',
+        'hooks/lib/tokenize-shell.sh', 'hooks.json'
+    ) | Where-Object { Test-Path -LiteralPath (Join-Path $codex2 $_) }
+    Check ($legacyGone.Count -eq 0) 'legacy tracked hooks and unedited hooks.json are pruned on reinstall'
+    $r = Invoke-Child $h2 $Verifier @('-CodexOnly')
+    Check ($r.Code -eq 0) 'verify.ps1 -CodexOnly passes after legacy hook cleanup'
+
+    # Case B: a user-edited hooks.json referencing removed pre-tool-use is kept and warned on.
     $h3 = New-Home 'own'
     $codex3 = Join-Path $h3 '.codex'
     New-Item -ItemType Directory -Path $codex3 -Force | Out-Null
-    $userHooks = '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"my-hook"}]}]}}'
+    $userHooks = '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"~/.codex/hooks/pre-tool-use.ps1"}]}]}}'
     [System.IO.File]::WriteAllText((Join-Path $codex3 'hooks.json'), $userHooks)
     $r = Invoke-Child $h3 $Installer -InstallCodex 'only'
-    Check ([System.IO.File]::ReadAllText((Join-Path $codex3 'hooks.json')) -ceq $userHooks) 'a hooks.json the installer did not write is kept'
-    Check ((Test-Path -LiteralPath (Join-Path $codex3 'hooks.json.claude-config')) -and $r.Out -match 'To merge it') 'the registration is written beside it, with merge steps'
-    # Defect: verify passes while Codex reads no registration of the guards.
+    Check (([System.IO.File]::ReadAllText((Join-Path $codex3 'hooks.json')) -ceq $userHooks) -and ($r.Out -match 'still references removed pre-tool-use hook') -and -not (Test-Path -LiteralPath (Join-Path $codex3 'hooks.json.claude-config'))) 'a user-edited hooks.json is kept and install warns on pre-tool-use'
     $r = Invoke-Child $h3 $Verifier @('-CodexOnly')
-    Check ($r.Code -eq 1 -and $r.Out -match 'not registered in hooks.json') 'verify fails while the registration is only beside hooks.json'
+    Check ($r.Out -match 'still references removed pre-tool-use hook') 'verify warns on a hooks.json referencing removed pre-tool-use hook'
 
     Write-Host ''
     Write-Host "=== existing files: none, this installer's, the user's, the user's edit ==="
-    # The four files of ~/.codex that a user or Codex may also write, placed by
+    # The three files of ~/.codex that a user or Codex may also write, placed by
     # the same rule (#1078): written when missing, replaced only when it is the
     # unedited file of an earlier install, else kept with the new text beside
     # it as <name>.claude-config.
-    . (Join-Path $RootDir 'scripts' 'lib' 'codex-target.ps1')
-    $owned = @('config.toml', 'rules/default.rules', 'AGENTS.md', 'hooks.json')
+    $owned = @('config.toml', 'rules/default.rules', 'AGENTS.md')
     function Get-Expected {
         param([string]$CodexDir, [string]$Name)
         switch ($Name) {
             'config.toml' { return Get-CodexText (Join-Path $RootDir 'adapters' 'codex' 'config' 'config.windows.toml') }
             'rules/default.rules' { return Get-CodexText (Join-Path $RootDir 'adapters' 'codex' 'rules' 'default.rules') }
             'AGENTS.md' { return Get-CodexText $agentsEnglish }
-            'hooks.json' { return ((New-CodexTargetHooksJson -EntryPath (Join-Path $CodexDir 'hooks' 'pre-tool-use.ps1')) + "`n").Replace("`r`n", "`n") }
         }
     }
     $hn = New-Home 'owned-none'
@@ -242,7 +243,6 @@ try {
     Add-Content -LiteralPath (Join-Path $cn 'config.toml') -Value "[hooks.state.`"x:pre_tool_use:0:0`"]`ntrusted_hash = `"x`""
     Add-Content -LiteralPath (Join-Path $cn 'rules' 'default.rules') -Value 'prefix_rule(pattern = ["ls"], decision = "allow")'
     Add-Content -LiteralPath (Join-Path $cn 'AGENTS.md') -Value 'local edit'
-    Add-Content -LiteralPath (Join-Path $cn 'hooks.json') -Value ''
     $edited = @{}
     foreach ($f in $owned) { $edited[$f] = [System.IO.File]::ReadAllText((Join-Path $cn $f)) }
     $null = Invoke-Child $hn $Installer -InstallCodex 'only'
@@ -275,7 +275,7 @@ try {
     Check ($r.Code -eq 0) 'Claude-only install exits 0'
     Check (-not (Test-Path -LiteralPath (Join-Path $ha '.codex'))) 'a Claude-only install creates no ~/.codex'
     $r = Invoke-Child $hb $Installer -InstallCodex 'y' -Stdin "1`nn`n"
-    Check ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $hb '.codex' 'hooks.json'))) 'INSTALL_CODEX=y adds the Codex target'
+    Check ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $hb '.codex' 'AGENTS.md')) -and (Test-Path -LiteralPath (Join-Path $hb '.codex' 'agents' 'code-reviewer.toml'))) 'INSTALL_CODEX=y adds the Codex target'
     Check ((Get-TreeDigest (Join-Path $ha '.claude')) -ceq (Get-TreeDigest (Join-Path $hb '.claude'))) 'INSTALL_CODEX=y leaves the ~/.claude tree byte for byte as a Claude-only install'
     # Defect (#1080): with the Codex target, Codex finds none of the shared
     # skills where it reads them, gets one that directs Claude Code features,

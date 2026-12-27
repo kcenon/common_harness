@@ -47,14 +47,14 @@ try {
         return @{ Code = $LASTEXITCODE; Out = $out }
     }
 
-    # A home as the installer leaves it: entries, core guards and libraries.
+    # A home as the installer leaves it: entry scripts and shared hook libraries.
     $h = Join-Path $scratch 'home'
     $hooks = Join-Path $h '.claude' 'hooks'
-    New-Item -ItemType Directory -Path (Join-Path $hooks 'guards'), (Join-Path $hooks 'lib') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $hooks 'lib') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $h '.claude' 'CLAUDE.md') -Value '# global'
-    Set-Content -LiteralPath (Join-Path $hooks 'dangerous-command-guard.sh') -Value '# edited by the user'
-    Set-Content -LiteralPath (Join-Path $hooks 'dangerous-command-guard.ps1') -Value '# edited by the user'
-    Set-Content -LiteralPath (Join-Path $hooks 'guards' 'merge-gate-guard.sh') -Value '# core'
+    Set-Content -LiteralPath (Join-Path $hooks 'prune-permission-rules.sh') -Value '# edited by the user'
+    Set-Content -LiteralPath (Join-Path $hooks 'prune-permission-rules.ps1') -Value '# edited by the user'
+    Set-Content -LiteralPath (Join-Path $hooks 'lib' 'validate-commit-message.sh') -Value '# lib'
 
     # Type 1 (global only), keeping the timestamped backup ("n").
     Write-Host '[backup.ps1 with installed hooks, timestamped backup kept]'
@@ -67,10 +67,10 @@ try {
     Check (@($written | Where-Object { $_.Name -eq 'CLAUDE.md' -and $_.Directory.Name -eq 'global' }).Count -eq 1) 'CLAUDE.md is backed up'
     # Catches: hooks copied back into a directory nothing installs from.
     Check (@($written | Where-Object { $_.Name -eq 'hooks' }).Count -eq 0) 'no hooks directory is created in the backup'
-    Check (@($written | Where-Object { $_.Name -like '*-guard.*' }).Count -eq 0) 'no hook script is copied anywhere in the backup'
+    Check (@($written | Where-Object { $_.Name -like 'prune-permission-rules.*' -or $_.Name -eq 'validate-commit-message.sh' }).Count -eq 0) 'no hook script is copied anywhere in the backup'
     # Catches: hooks dropped without telling the user where an edit belongs.
     Check ($r.Out -match 'Hook scripts are not backed up') 'the output says hooks are not backed up'
-    Check ($r.Out -match 'verify\.ps1' -and $r.Out -match 'adapters/claude/hooks' -and $r.Out -match 'core/guards') 'the output names verify and the source directories'
+    Check ($r.Out -match 'verify\.ps1' -and $r.Out -match 'adapters/claude/hooks') 'the output names verify and the source directory'
 
     # Type 1, replacing the stored backup ("y").
     Write-Host '[backup.ps1 with installed hooks, stored backup replaced]'

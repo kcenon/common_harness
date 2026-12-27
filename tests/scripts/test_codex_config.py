@@ -11,8 +11,7 @@ Checks without Codex:
   - rules/default.rules parses as the prefix_rule() calls Codex reads, each
     example matches or misses its rule as declared, and every rule forbids.
 
-The same rules file is put to `codex execpolicy check` and to the guards by
-tests/scripts/test-codex-rules.sh. Each case names the defect it catches.
+Each case names the defect it catches.
 
 Run: python3 tests/scripts/test_codex_config.py
 """
@@ -117,9 +116,8 @@ def test_templates():
         bad = [k for k, v in leaves(doc) if k in KNOWN_KEYS and not value_ok(KNOWN_KEYS[k], v)]
         # Defect: a value Codex rejects, which stops the config from loading.
         check(f"{name}: every value is one Codex accepts", not bad, f"bad: {bad}")
-        # Defect: the template registers hooks too, so the guards would run
-        # twice or a stale command would run beside hooks.json.
-        check(f"{name}: no [hooks] table (the registration is hooks.json)", "hooks" not in doc)
+        # Defect: the template registers a [hooks] table (which belongs in user hooks.json).
+        check(f"{name}: no [hooks] table", "hooks" not in doc)
         # Defect: an approval policy or sandbox that turns the sandbox off.
         check(f"{name}: does not turn the sandbox or approvals off",
               doc.get("sandbox_mode") != "danger-full-access" and doc.get("approval_policy") != "never")

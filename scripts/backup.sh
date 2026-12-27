@@ -141,12 +141,12 @@ if [ "$BACKUP_TYPE" = "1" ] || [ "$BACKUP_TYPE" = "3" ] || [ "$BACKUP_TYPE" = "5
     fi
 
     # Hook scripts are not backed up (#1089). They are repository sources
-    # (adapters/claude/hooks, core/guards) that the installer copies; nothing
+    # (adapters/claude/hooks) that the installer copies; nothing
     # reads a global/hooks directory any more.
     if [ -d "$HOME/.claude/hooks" ]; then
         info "Hook scripts are not backed up: they are installed from this repository."
         echo "  An edited installed hook is reported by ./scripts/verify.sh; put the edit into"
-        echo "  adapters/claude/hooks/ or core/guards/ to keep it."
+        echo "  adapters/claude/hooks/ to keep it."
     fi
 fi
 

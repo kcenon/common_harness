@@ -189,10 +189,8 @@ safe_rm_rf() {
 check_dependencies() {
     info "의존성 확인 중..."
 
-    # Required tools enforced by common_harness hooks (see PREREQUISITES.md).
-    # `gh` and `perl` are checked in addition to git/curl because the
-    # merge-gate-guard PreToolUse guard and the `lib/timeout-wrapper.sh`
-    # fallback rely on them.
+    # Required tools enforced by common_harness workflows (see PREREQUISITES.md).
+    # `gh` and `jq` back the GitHub CLI scripts and settings updates.
     local missing=()
     for cmd in jq gh git perl; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -338,7 +336,6 @@ deploy_bootstrap_hooks() {
     local hooks_src="$INSTALL_DIR/adapters/claude/hooks"
     local hooks_dst="$CLAUDE_DIR/hooks"
     local hooks_lib_src="$hooks_src/lib"
-    local guards_src="$INSTALL_DIR/core/guards"
     local shared_lib_src="$INSTALL_DIR/hooks/lib"
     local lib
 
@@ -355,18 +352,7 @@ deploy_bootstrap_hooks() {
         copy_bootstrap_files "$hooks_lib_src" "$hooks_dst/lib" "*.sh" 1 "hooks/lib" || return 1
     fi
 
-    # The core guards (#1077) go to hooks/guards/, where the Claude entries of
-    # the same name source them. tokenize-shell.sh and timeout-wrapper.sh,
-    # which dangerous-command-guard and merge-gate-guard source at run time,
-    # keep their installed place in hooks/lib/; a core guard reads it when no
-    # lib/ sits beside it.
-    if [ -d "$guards_src" ]; then
-        copy_bootstrap_files "$guards_src" "$hooks_dst/guards" "*.sh" 1 "hooks/guards" || return 1
-        copy_bootstrap_files "$guards_src/lib" "$hooks_dst/lib" "*.sh" 1 "hooks/lib" || return 1
-    fi
-
-    # 공유 검증 라이브러리 설치. 이를 쓰던 PreToolUse 가드는 #964에서 제거되었지만
-    # scripts/install.sh와 같은 런타임 계약을 유지한다.
+    # 공유 검증 라이브러리 설치. scripts/install.sh와 같은 런타임 계약을 유지한다.
     if [ -d "$shared_lib_src" ]; then
         for lib in validate-commit-message.sh validate-language.sh; do
             if [ -f "$shared_lib_src/$lib" ]; then
@@ -376,8 +362,6 @@ deploy_bootstrap_hooks() {
     fi
 
     for lib in \
-        tokenize-shell.sh \
-        timeout-wrapper.sh \
         validate-commit-message.sh \
         validate-language.sh; do
         if [ ! -f "$hooks_dst/lib/$lib" ]; then
@@ -428,15 +412,6 @@ install_bootstrap_settings_and_hooks() {
     }
     carried_keys="$(printf '%s' "$carried_keys" | tr '\n' ' ' | sed -e 's/ *$//')"
 
-    # The guard ask mode (#1094): INSTALL_GUARD_ASK_MODE (ask, resolve or
-    # auto), else the installed one.
-    local guard_mode="${INSTALL_GUARD_ASK_MODE:-}"
-    [ -n "$guard_mode" ] || guard_mode="$(guard_ask_mode_of_settings "$settings_dst")"
-    apply_guard_ask_mode "$settings_tmp" "$guard_mode" || {
-        rm -f "$settings_tmp"
-        error "the guard ask mode could not be written. settings.json was not changed."
-    }
-
     # Status 1 means there is no jq, which the summary below reports.
     local update_status=0
     update_claude_settings_json "$settings_tmp" "$agent_language" "$content_language" || update_status=$?
@@ -469,9 +444,6 @@ install_bootstrap_settings_and_hooks() {
     fi
     if [ -n "$retired_keys" ]; then
         info "removed retired setting: $retired_keys"
-    fi
-    if [ "$guard_mode" != "ask" ]; then
-        warning "guard ask mode: $guard_mode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."
     fi
     if [ "$settings_updated" = "1" ]; then
         success "settings.json (에이전트: $agent_language, 컨텐츠: $content_language) 설치 완료"
@@ -779,29 +751,12 @@ install_project() {
 }
 
 # resolve_bootstrap_tools: the tool selection of scripts/install.sh (#1083),
-# from the cloned scripts/lib/install-prompts.sh. A Codex found on this
-# machine without jq, which its hook entry needs, is skipped.
+# from the cloned scripts/lib/install-prompts.sh.
 resolve_bootstrap_tools() {
     # shellcheck disable=SC1091
     source "$INSTALL_DIR/scripts/lib/install-prompts.sh"
     resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" \
         || error "$(resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" 2>&1 >/dev/null)"
-    if install_tools_has "$INSTALL_TOOLS" codex && ! command -v jq > /dev/null 2>&1; then
-        if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-            warning "Codex CLI was found, but jq is missing, which its hook entry needs: the Codex adapter is skipped."
-            INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)codex(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
-        else
-            error "Codex target: jq is required by the hook entry and was not found; install jq and run again."
-        fi
-    fi
-    if install_tools_has "$INSTALL_TOOLS" gemini && ! command -v jq > /dev/null 2>&1; then
-        if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-            warning "Gemini CLI was found, but jq is missing, which its hook entry needs: the Gemini adapter is skipped."
-            INSTALL_TOOLS="$(normalize_install_tools "$(printf '%s' "$INSTALL_TOOLS" | sed -E 's/(^|,)gemini(,|$)/\1\2/g')")" || INSTALL_TOOLS=claude
-        else
-            error "Gemini target: jq is required by the hook entry and was not found; install jq and run again."
-        fi
-    fi
     if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
         info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
     else

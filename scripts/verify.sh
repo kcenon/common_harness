@@ -420,15 +420,6 @@ if [ -f "$BACKUP_DIR/global/settings.json" ]; then
     fi
 fi
 
-# Core guard library check (issue #586 regression guard). Catches a tree that
-# ships without the .sh libraries install.sh / install.ps1 deploy from
-# core/guards/lib/ to ~/.claude/hooks/lib/ (#1077): the core
-# dangerous-command-guard sources tokenize-shell.sh and the core
-# merge-gate-guard sources timeout-wrapper.sh, so a missing file weakens the
-# Bash-channel guards.
-check_file "$BACKUP_DIR/core/guards/lib/tokenize-shell.sh" "core/guards/lib/tokenize-shell.sh"
-check_file "$BACKUP_DIR/core/guards/lib/timeout-wrapper.sh" "core/guards/lib/timeout-wrapper.sh"
-
 # 프로젝트 설정 파일 검증
 echo ""
 echo "======================================================"
@@ -634,35 +625,6 @@ check_sync_settings() {
         return
     fi
 
-    # The installers leave the memory hooks out where memory sync is not set
-    # up (#1024), and write the guard ask mode the deployed file holds into it
-    # (#1094), so compare with the profile as this machine receives it. The
-    # installer's own helper builds it, in a subshell so that the set -e and
-    # globals of install-manifest.sh stay out of this script.
-    #
-    # A step that fails here is reported as what it is. Comparing with the
-    # unfiltered profile instead showed a correct install as a difference in
-    # hooks, when all that had failed was a temp file (#1056).
-    local expected build_error=""
-    if ! expected="$(mktemp "${TMPDIR:-/tmp}/verify-settings.XXXXXX" 2>&1)"; then
-        build_error="$expected"
-        expected=""
-    elif ! build_error="$(cp "$src" "$expected" 2>&1)"; then
-        [ -n "$build_error" ] || build_error="cannot copy the profile"
-    elif build_error="$( ( . "$BACKUP_DIR/scripts/install-manifest.sh" \
-            && apply_guard_ask_mode "$expected" "$(guard_ask_mode_of_settings "$dst")" ) 2>&1 )"; then
-        build_error=""
-        src="$expected"
-    elif [ -z "$build_error" ]; then
-        build_error="apply_guard_ask_mode failed"
-    fi
-    if [ -n "$build_error" ]; then
-        [ -z "$expected" ] || rm -f "$expected"
-        error "FAIL: $label -- could not build the expected profile: $(printf '%s' "$build_error" | tr '\n' ' ')"
-        SYNC_DIFF=$((SYNC_DIFF + 1))
-        return
-    fi
-
     local mismatch
     mismatch="$(python3 - "$src" "$dst" <<'PY'
 import json, sys
@@ -715,7 +677,6 @@ if isinstance(profile_env, dict):
             sys.exit(0)
 PY
 )"
-    [ -z "$expected" ] || rm -f "$expected"
 
     if [ -z "$mismatch" ]; then
         success "SYNC: $label"
@@ -779,17 +740,6 @@ fi
 if [ -f "$BACKUP_DIR/global/$settings_profile" ]; then
     check_sync_settings "$BACKUP_DIR/global/$settings_profile" "$GLOBAL_DST/settings.json"
 fi
-# Which guard ask mode is installed (#1094). Not a sync check: the mode is the
-# user's choice, and the check above already compares the profile of that mode.
-if [ -f "$GLOBAL_DST/settings.json" ]; then
-    INSTALLED_GUARD_ASK_MODE="$( ( . "$BACKUP_DIR/scripts/install-manifest.sh" \
-        && guard_ask_mode_of_settings "$GLOBAL_DST/settings.json" ) 2> /dev/null )" || INSTALLED_GUARD_ASK_MODE=""
-    case "${INSTALLED_GUARD_ASK_MODE:-ask}" in
-        ask) info "guard ask mode: ask (the guards ask you to confirm)" ;;
-        resolve) warning "guard ask mode: resolve -- an ask the model can resolve is refused with the steps instead of reaching you (HOOKS.md, Guard ask mode)" ;;
-        auto) warning "guard ask mode: auto -- the asks without such steps, and every call no guard refuses, go to the auto mode classifier instead of you (HOOKS.md, Guard ask mode)" ;;
-    esac
-fi
 
 # Global skills: every file, not only *.md -- skills also ship scripts and
 # JSON (#944).
@@ -802,22 +752,15 @@ rm -rf "$_verify_gskills_tmp"
 
 # Global hooks: the same file lists the installers deploy (install.sh
 # deploy_install_hooks, install.ps1 Deploy-InstallHooks). Before #944 only the
-# top-level .sh files were checked, so lib/ and every .ps1 hook were not. The
-# Claude Code entries come from adapters/claude/hooks/, the core guards they
-# source from core/guards/, and the libraries of the core guards from
-# core/guards/lib/ to hooks/lib/ (#1077).
+# top-level .sh files were checked, so lib/ and every .ps1 hook were not.
 echo ""
 info "글로벌 Hook 스크립트 동기화:"
 if [ "$windows_tree" -eq 1 ]; then
     check_sync_tree "$BACKUP_DIR/adapters/claude/hooks" "$GLOBAL_DST/hooks" "hooks" top "*.ps1" "*.sh" "*.json"
     check_sync_tree "$BACKUP_DIR/adapters/claude/hooks/lib" "$GLOBAL_DST/hooks/lib" "hooks/lib" top "*.ps1" "*.psm1" "*.sh"
-    check_sync_tree "$BACKUP_DIR/core/guards" "$GLOBAL_DST/hooks/guards" "hooks/guards" top "*.ps1" "*.sh"
-    check_sync_tree "$BACKUP_DIR/core/guards/lib" "$GLOBAL_DST/hooks/lib" "hooks/lib" top "*.ps1" "*.sh"
 else
     check_sync_tree "$BACKUP_DIR/adapters/claude/hooks" "$GLOBAL_DST/hooks" "hooks" top "*.sh"
     check_sync_tree "$BACKUP_DIR/adapters/claude/hooks/lib" "$GLOBAL_DST/hooks/lib" "hooks/lib" top "*.sh"
-    check_sync_tree "$BACKUP_DIR/core/guards" "$GLOBAL_DST/hooks/guards" "hooks/guards" top "*.sh"
-    check_sync_tree "$BACKUP_DIR/core/guards/lib" "$GLOBAL_DST/hooks/lib" "hooks/lib" top "*.sh"
 fi
 for lib in validate-commit-message.sh validate-language.sh; do
     if [ -f "$BACKUP_DIR/hooks/lib/$lib" ]; then

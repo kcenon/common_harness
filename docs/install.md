@@ -58,12 +58,6 @@ The shared tree is copied, not linked: a link under `~/.agents` would need
 developer mode or elevation on Windows, and `verify` catches a copy that
 drifted from the source.
 
-Not in the shared tree: the guard scripts. The design table of
-[tool-neutral-layout.md](design/tool-neutral-layout.md#installed-locations)
-lists `~/.agents/guards/`, but each adapter still runs its own copy of
-`core/guards/` (`~/.claude/hooks/guards/`, `~/.codex/hooks/guards/`); moving
-them would change the hook paths Claude Code runs. See Stage 9 Results there.
-
 ## Uninstall One Tool
 
 `scripts/install.sh --uninstall codex` (or `claude`) removes one adapter by its
@@ -74,11 +68,7 @@ install manifest and leaves `~/.agents/` and the other tool's files in place:
   `Kept (edited since the install): <key>`, and stays in the manifest; the
   manifest is deleted when it tracks nothing more. Directories left empty are
   removed, the tool's home directory itself is not.
-- `codex`: `config.toml` stays once it holds a hook trust record or was there
-  before the install; only the template nobody changed is removed. A
-  `hooks.json`, `AGENTS.md` or `rules/default.rules` the installer did not
-  write stays, and the run warns when such a `hooks.json` still registers the
-  removed entry.
+- `codex`: `config.toml` and `rules/default.rules` stay when edited or user-owned; only unedited tracked files are removed. A user `hooks.json` is never removed, and if it still references legacy `pre-tool-use.(sh|ps1)`, the uninstaller warns so you can remove the stale entry manually.
 - `claude`: the global install under `~/.claude`. `settings.json` has no
   manifest key and registers the hooks just removed, so it is moved to
   `settings.json.uninstalled`; copy back any key of your own. Files the
@@ -116,7 +106,7 @@ scripts/clean-install.sh --yes --tools claude --type 1 --reset-settings
 | `--dry-run` | `-DryRun` | Print what would be backed up and removed; change nothing |
 | `--backup-dir DIR` | `-BackupDir DIR` | The backup of this run, which must not exist or be empty |
 | `--reset-settings` | `-ResetSettings` | Remove `~/.claude/settings.json` too, so your own keys are not carried over |
-| `--type`, `--guard-ask-mode`, `--codex`, `--codex-only` | (none) | Passed to `install.sh`; the environment variables of either installer reach it too |
+| `--type`, `--codex`, `--codex-only` | (none) | Passed to `install.sh`; the environment variables of either installer reach it too |
 
 The run:
 
@@ -229,7 +219,7 @@ Format:
     "conversation-language.md": "sha256-hex",
     "git-identity.md": "sha256-hex",
     "token-management.md": "sha256-hex",
-    "hooks/dangerous-command-guard.sh": "sha256-hex",
+    "hooks/prune-permission-rules.sh": "sha256-hex",
     "skills/_internal/issue-work/SKILL.md": "sha256-hex"
   }
 }
@@ -330,9 +320,7 @@ $env:FORCE_MODE = '1'; pwsh -File bootstrap.ps1
 
 Recognized prompt overrides: `INSTALL_TYPE`, `PROJECT_DIR`,
 `INSTALL_NPM`, `OVERWRITE`, `AGENT_LANGUAGE`, and `CONTENT_LANGUAGE`. The
-tool selection (`INSTALL_TOOLS`, see Tool Selection) and the guard ask mode
-(`INSTALL_GUARD_ASK_MODE`: `ask`, `resolve` or `auto`; see
-[HOOKS.md](../HOOKS.md#guard-ask-mode)) are read without a prompt.
+tool selection (`INSTALL_TOOLS`, see Tool Selection) is read without a prompt.
 PowerShell also accepts `FORCE_MODE=1`, which is the `bootstrap.ps1`
 equivalent of Bash `--yes`.
 
@@ -530,7 +518,7 @@ profiles (`docs/TOKEN_OPTIMIZATION.md`, "Unused Tool Definitions").
 `scripts/backup.sh` and `scripts/backup.ps1` copy the user's settings files
 from `~/.claude` into the repository. They do not copy the scripts under
 `~/.claude/hooks/` (#1089): those are installed from
-`adapters/claude/hooks/` and `core/guards/`, and a copy in `global/hooks/`
+`adapters/claude/hooks/`, and a copy in `global/hooks/`
 would be read by nothing. When `~/.claude/hooks/` exists, the backup
 prints that hook scripts are not backed up and where an edit belongs.
 

@@ -1,1 +1,0 @@
-1 MB command input — must complete in < 2s.

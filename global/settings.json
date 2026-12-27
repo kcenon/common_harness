@@ -165,29 +165,17 @@
       "SendFeedback",
       "PushNotification",
       "mcp__claude_ai_Claude_Docs",
-      "mcp__claude_ai_Google_Drive"
+      "mcp__claude_ai_Google_Drive",
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(chmod 777:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin master:*)",
+      "Bash(git push origin develop:*)"
     ]
   },
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "_note": "dangerous-command-guard has no if: it must read every command through shell grammar and wrappers (#991). Its timeout is 30s, like the file channel and merge-gate-guard: a PreToolUse timeout is fail-OPEN, and on the old 5s budget a local run was cancelled at 5,018ms, so that Bash call ran unguarded (#1023). merge-gate-guard starts only when the call contains gh pr merge. The wildcards on both sides are deliberate: on Claude Code 2.1.316, Bash(gh pr merge *) did not start it for bash -c, env or command wrappers, which the guard's own scope check catches. A wrong if stops a guard without any error, so tests/hooks/test-bash-channel-minimal.sh pins the rule. See issue #996.",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/dangerous-command-guard.sh",
-            "timeout": 30
-          },
-          {
-            "type": "command",
-            "if": "Bash(*gh pr merge*)",
-            "command": "~/.claude/hooks/merge-gate-guard.sh",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
     "SessionEnd": [
       {
         "hooks": [
@@ -238,5 +226,5 @@
   "skillListingBudgetFraction": 0.02,
   "disableSkillShellExecution": true,
   "description": "Claude Code Global Settings - Applied to all projects (permissions.deny for security)",
-  "version": "1.17.1"
+  "version": "2.0.0"
 }

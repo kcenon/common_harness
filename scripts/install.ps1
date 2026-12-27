@@ -134,17 +134,6 @@ function Deploy-InstallHooks {
         Copy-InstallHookFiles -SourceDir $hooksLibSource -DestinationDir $hooksLibDir -Filters @('*.ps1', '*.psm1', '*.sh') -KeyPrefix 'hooks/lib'
     }
 
-    # The core guards (#1077) go to hooks/guards/, where the Claude entries of
-    # the same name dot-source or source them; the .sh guards serve WSL and
-    # the container path. The libraries the bash guards source keep their
-    # installed place in hooks/lib/, which a core guard reads when no lib/
-    # sits beside it.
-    $guardsSource = Join-Path $BackupDir 'core/guards'
-    if (Test-Path -LiteralPath $guardsSource -PathType Container) {
-        Copy-InstallHookFiles -SourceDir $guardsSource -DestinationDir (Join-Path $hooksDir 'guards') -Filters @('*.ps1', '*.sh') -KeyPrefix 'hooks/guards'
-        Copy-InstallHookFiles -SourceDir (Join-Path $guardsSource 'lib') -DestinationDir (Join-Path $hooksDir 'lib') -Filters @('*.ps1', '*.sh') -KeyPrefix 'hooks/lib'
-    }
-
     # Shared bash validator libraries used by deployed bash hook variants.
     $sharedLibSource = Join-Path $BackupDir 'hooks/lib'
     if (Test-Path -LiteralPath $sharedLibSource -PathType Container) {
@@ -156,8 +145,6 @@ function Deploy-InstallHooks {
     }
 
     $requiredLibs = @(
-        'tokenize-shell.sh',
-        'timeout-wrapper.sh',
         'CommonHelpers.psm1',
         'validate-commit-message.sh',
         'validate-language.sh'
@@ -180,14 +167,13 @@ function Write-FullSuiteProbe {
         [bool]$SettingsDeployed = $false
     )
 
-    $hooksDir = Join-Path $ClaudeDir "hooks"
     $probeFile = Join-Path $ClaudeDir ".full-suite-active"
     $probeTmp  = Join-Path $ClaudeDir ".full-suite-active.tmp"
     $probeDoc  = [ordered]@{
         schema = 1
         hooks  = [ordered]@{
             'sensitive-file-guard'    = $SettingsDeployed
-            'dangerous-command-guard' = (Test-Path (Join-Path $hooksDir 'dangerous-command-guard.sh'))
+            'dangerous-command-guard' = $false
         }
     }
 
@@ -239,10 +225,6 @@ function Install-GlobalSettingsAndHooks {
         $retiredKeys = Get-RetiredLocalSettingsKeys -StagedPath $settingsTmp -LivePath $destSettings
         $carriedKeys = Merge-LocalSettingsKeys -StagedPath $settingsTmp -LivePath $destSettings
 
-        # The guard ask mode (#1094): the one asked for, else the installed one.
-        $guardMode = if ($env:INSTALL_GUARD_ASK_MODE) { $env:INSTALL_GUARD_ASK_MODE } else { Get-GuardAskModeOfSettings -Path $destSettings }
-        Set-GuardAskMode -SettingsPath $settingsTmp -Mode $guardMode
-
         $settingsUpdated = Update-ClaudeSettingsJson -SettingsPath $settingsTmp -AgentLang $agentLanguage -ContentLang $contentLanguage
 
         Deploy-InstallHooks -ClaudeDir $ClaudeDir
@@ -261,9 +243,6 @@ function Install-GlobalSettingsAndHooks {
     }
     if ($retiredKeys -and $retiredKeys.Count -gt 0) {
         Write-Info "removed retired setting: $($retiredKeys -join ', ')"
-    }
-    if ($guardMode -ne 'ask') {
-        Write-Warn "guard ask mode: $guardMode -- confirmation prompts of the guards are not sent to you (HOOKS.md, Guard ask mode). Reinstall with INSTALL_GUARD_ASK_MODE=ask to turn it off."
     }
     if ($settingsUpdated) {
         Write-Success "settings.json updated with language=$agentLanguage and CLAUDE_CONTENT_LANGUAGE=$contentLanguage"
@@ -676,12 +655,6 @@ if (Test-InstallTool $installTools 'gemini') {
     . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
 }
 
-# Guard ask mode (#1094): INSTALL_GUARD_ASK_MODE (ask, resolve or auto). Unset
-# keeps the mode the installed settings.json holds (ask when there is none).
-if ($env:INSTALL_GUARD_ASK_MODE -and $env:INSTALL_GUARD_ASK_MODE -cnotin @('ask', 'resolve', 'auto')) {
-    Write-Err "INSTALL_GUARD_ASK_MODE must be ask, resolve or auto, not '$env:INSTALL_GUARD_ASK_MODE'"
-    exit 1
-}
 if (-not (Test-InstallTool $installTools 'claude')) {
     # Non-Claude tools only (codex and/or gemini): the shared tree and each
     # selected adapter. Nothing under ~/.claude is written.
@@ -1343,13 +1316,13 @@ if ($installType -eq '2' -or $installType -eq '3' -or $installType -eq '5') {
 if (Test-InstallTool $installTools 'codex') {
     Write-Host "  Codex CLI:"
     Write-Host "    - ~/.agents/ (shared tree)"
-    Write-Host "    - $(Get-CodexTargetHome) (hooks/, agents/, hooks.json, AGENTS.md)"
+    Write-Host "    - $(Get-CodexTargetHome) (agents/, AGENTS.md, config.toml, rules/)"
 }
 
 if (Test-InstallTool $installTools 'gemini') {
     Write-Host "  Gemini CLI:"
     Write-Host "    - ~/.agents/ (shared tree)"
-    Write-Host "    - $(Get-GeminiTargetHome) (hooks/, agents/, settings.json, GEMINI.md)"
+    Write-Host "    - $(Get-GeminiTargetHome) (agents/, settings.json, GEMINI.md)"
 }
 
 Write-Host ""
