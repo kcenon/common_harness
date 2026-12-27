@@ -326,19 +326,21 @@ seed_git_identity() {
 # INSTALL_TOOLS, else from the legacy INSTALL_CODEX, else from detection.
 
 # normalize_install_tools <list>
-#   Prints the comma list in install order (claude, codex, gemini), each tool
-#   once. A list that names no tool, or a tool this repository has no adapter
-#   for, prints the reason on stderr and returns 1.
+#   Prints the comma list in install order (claude, codex, gemini,
+#   antigravity), each tool once (accepting agy as an alias for antigravity).
+#   A list that names no tool, or a tool this repository has no adapter for,
+#   prints the reason on stderr and returns 1.
 normalize_install_tools() {
-    local raw item claude=0 codex=0 gemini=0 out=""
+    local raw item claude=0 codex=0 gemini=0 antigravity=0 out=""
     raw="$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z' | tr -d ' \t')"
     for item in $(printf '%s' "$raw" | tr ',' ' '); do
         case "$item" in
             claude) claude=1 ;;
             codex) codex=1 ;;
             gemini) gemini=1 ;;
+            antigravity|agy) antigravity=1 ;;
             *)
-                echo "unknown tool '$item' (known: claude, codex, gemini)" >&2
+                echo "unknown tool '$item' (known: claude, codex, gemini, antigravity)" >&2
                 return 1
                 ;;
         esac
@@ -346,8 +348,9 @@ normalize_install_tools() {
     [ "$claude" = 1 ] && out="claude"
     [ "$codex" = 1 ] && out="${out:+$out,}codex"
     [ "$gemini" = 1 ] && out="${out:+$out,}gemini"
+    [ "$antigravity" = 1 ] && out="${out:+$out,}antigravity"
     if [ -z "$out" ]; then
-        echo "the tool list is empty (known: claude, codex, gemini)" >&2
+        echo "the tool list is empty (known: claude, codex, gemini, antigravity)" >&2
         return 1
     fi
     printf '%s\n' "$out"
@@ -375,6 +378,9 @@ detect_install_tools() {
     fi
     if command -v gemini > /dev/null 2>&1 || [ -f "${GEMINI_HOME:-$HOME/.gemini}/.install-manifest.json" ]; then
         out="${out:+$out,}gemini"
+    fi
+    if command -v agy > /dev/null 2>&1 || [ -f "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/.install-manifest-agy.json" ]; then
+        out="${out:+$out,}antigravity"
     fi
     printf '%s\n' "${out:-claude}"
 }

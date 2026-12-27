@@ -30,7 +30,7 @@ $scratch = Join-Path ([System.IO.Path]::GetTempPath()) "install-codex-ps1-$([gui
 New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $pwshPath = (Get-Process -Id $PID).Path
 $saved = @{}
-foreach ($name in 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'INSTALL_CODEX', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL') {
+foreach ($name in 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL') {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
@@ -41,6 +41,8 @@ function Invoke-Child {
     $env:HOME = $Home_
     $env:USERPROFILE = $Home_
     Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue
+    Remove-Item Env:GEMINI_HOME -ErrorAction SilentlyContinue
+    Remove-Item Env:ANTIGRAVITY_HOME -ErrorAction SilentlyContinue
     if ($InstallCodex) { $env:INSTALL_CODEX = $InstallCodex } else { Remove-Item Env:INSTALL_CODEX -ErrorAction SilentlyContinue }
     try {
         $out = $Stdin | & $pwshPath -NoProfile -File $Script @ScriptArgs 2>&1 | Out-String
@@ -90,7 +92,7 @@ try {
     # out of PATH.
     $sep = [System.IO.Path]::PathSeparator
     $kept = @($saved['PATH'] -split [regex]::Escape([string]$sep) | Where-Object {
-        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude' })
+        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude', 'gemini', 'agy' })
     })
     $env:PATH = (@($fakeBin) + $kept) -join $sep
     Remove-Item Env:INSTALL_TOOLS -ErrorAction SilentlyContinue

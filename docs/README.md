@@ -9,8 +9,9 @@ Central navigation index for active documentation under `docs/`. Superseded snap
 - [Install Reference](install.md) -- Bootstrap, clean reinstall, and uninstall behavior
 - [Repository Structure](guides/STRUCTURE.md) ([한국어](guides/STRUCTURE.ko.md)) -- Tool-neutral source and generated adapter layout
 - [Use Cases & FAQ](guides/USE_CASES.md) ([한국어](guides/USE_CASES.ko.md)) -- Common workflows and team scenarios
-- [Codex CLI Guide](guides/CODEX.md) -- Shared skills, instructions, and hook coverage on Codex
-- [Gemini CLI Guide](guides/GEMINI.md) -- BeforeTool guards, subagents, and settings preservation on Gemini CLI
+- [Codex CLI Guide](guides/CODEX.md) -- Shared skills, instructions, and rules coverage on Codex
+- [Gemini CLI Guide](guides/GEMINI.md) -- Subagents, shared instructions, and settings auto-merge on Gemini CLI
+- [Antigravity CLI Guide](guides/ANTIGRAVITY.md) -- Subagents and shared instructions on Antigravity CLI (`agy`)
 
 ## Security, Policy & Contracts
 

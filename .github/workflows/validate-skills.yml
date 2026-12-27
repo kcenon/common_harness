@@ -41,6 +41,7 @@ on:
       - 'adapters/claude/agents/**'
       - 'adapters/codex/agents/**'
       - 'adapters/gemini/agents/**'
+      - 'adapters/antigravity/agents/**'
       - 'tools/gen_agents.py'
       - 'tests/scripts/test_gen_agents.py'
       - 'core/rules/**'

@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: Active
 audience: maintainer
 last_reviewed: 2026-12-27
 supersedes: []
@@ -8,7 +8,7 @@ superseded_by: null
 
 # Design: Antigravity CLI (`agy`) Adapter
 
-> **Status**: proposed (pending `#1147` implementation on top of `#1146`)
+> **Status**: implemented (`#1147`, see [docs/guides/ANTIGRAVITY.md](../guides/ANTIGRAVITY.md))
 > **Audience**: common_harness maintainers
 > **Related**: [tool-neutral-layout.md](tool-neutral-layout.md), [#1124](https://github.com/kcenon/common_harness/issues/1124) (Gemini CLI adapter), [#1146](https://github.com/kcenon/common_harness/issues/1146) (retire command guard hooks), [#1147](https://github.com/kcenon/common_harness/issues/1147) (lightweight `agy` adapter)
 
@@ -42,7 +42,7 @@ Following `#1146`, `common_harness` retired client-side command guard hooks (`Pr
 
 ## Implementation Plan (`#1147`)
 
-1. Extend `tools/gen_agents.py` to generate `adapters/antigravity/agents/<name>/agent.md` from `core/agents/<name>.md` (emitting `commandExecutionPolicy: off` + read-only `tools` allowlist when `writes: false`, matching `tests/cross-tool/agents/agy-ro-writer.md`).
+1. Extend `tools/gen_agents.py` to generate `adapters/antigravity/agents/<name>/agent.md` from `core/agents/<name>.md` (setting `mainAgent: false`, `subagent: true`, `commandExecutionPolicy: off`, and `tools: [read_file, send_message]` when `writes: false`, matching `tests/cross-tool/agents/agy-ro-writer.md`).
 2. Add `scripts/lib/antigravity-target.{sh,ps1}` using `~/.gemini/config` (or `$ANTIGRAVITY_HOME`) and `.install-manifest-agy.json` to install, verify, and uninstall `agents/<name>/agent.md` and `AGENTS.md` without overwriting user-edited files (`AGENTS.md.claude-config` aside copy) and without touching `~/.gemini/config/hooks.json` or `config.json`.
 3. Register `antigravity` (with CLI alias `agy`) in `scripts/lib/install-prompts.sh`, `scripts/lib/InstallPrompts.psm1`, `scripts/{install,verify,clean-install}.{sh,ps1}`, and `bootstrap.{sh,ps1}`.
 4. Add unit/integration tests (`tests/scripts/test-install-antigravity.{sh,ps1}`), wire into `.github/workflows/validate-hooks.yml`, and add `docs/guides/ANTIGRAVITY.md`.

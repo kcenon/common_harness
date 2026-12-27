@@ -51,6 +51,9 @@ if (-not $Tools) {
         if (Test-Path -LiteralPath $codexManifest -PathType Leaf) { $found += 'codex' }
         $geminiManifest = Join-Path $(if ($env:GEMINI_HOME) { $env:GEMINI_HOME } else { Join-Path $HOME '.gemini' }) '.install-manifest.json'
         if (Test-Path -LiteralPath $geminiManifest -PathType Leaf) { $found += 'gemini' }
+        $agyHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME } else { Join-Path (Join-Path $HOME '.gemini') 'config' }
+        $agyManifest = Join-Path $agyHome '.install-manifest-agy.json'
+        if (Test-Path -LiteralPath $agyManifest -PathType Leaf) { $found += 'antigravity' }
         $Tools = if ($found.Count -gt 0) { $found -join ',' } else { 'claude' }
     }
 }
@@ -60,12 +63,15 @@ try {
     Write-ErrorMessage "-Tools: $_"
     exit 2
 }
-Write-InfoMessage "Tools: $Tools (choose with -Tools claude,codex,gemini)"
+Write-InfoMessage "Tools: $Tools (choose with -Tools claude,codex,gemini,antigravity)"
 if (Test-InstallTool $Tools 'codex') {
     . (Join-Path $PSScriptRoot 'lib' 'codex-target.ps1')
 }
 if (Test-InstallTool $Tools 'gemini') {
     . (Join-Path $PSScriptRoot 'lib' 'gemini-target.ps1')
+}
+if (Test-InstallTool $Tools 'antigravity') {
+    . (Join-Path $PSScriptRoot 'lib' 'antigravity-target.ps1')
 }
 
 # Get-SharedSkillNames, at script scope: the project section uses it too.
@@ -238,6 +244,7 @@ if (-not (Test-InstallTool $Tools 'claude')) {
     $nonClaudeFail = $sharedResult.Diff + $sharedResult.Miss
     $codexResult = $null
     $geminiResult = $null
+    $antigravityResult = $null
     if (Test-InstallTool $Tools 'codex') {
         Write-Host ""
         Write-Host "======================================================"
@@ -256,6 +263,15 @@ if (-not (Test-InstallTool $Tools 'claude')) {
         $geminiResult = Test-GeminiTarget -RepoDir $BackupDir
         $nonClaudeFail += $geminiResult.Diff + $geminiResult.Miss
     }
+    if (Test-InstallTool $Tools 'antigravity') {
+        Write-Host ""
+        Write-Host "======================================================"
+        Write-InfoMessage "Antigravity CLI target (source vs $(Get-AntigravityTargetHome))"
+        Write-Host "======================================================"
+        Write-Host ""
+        $antigravityResult = Test-AntigravityTarget -RepoDir $BackupDir
+        $nonClaudeFail += $antigravityResult.Diff + $antigravityResult.Miss
+    }
     Write-Host ""
     Write-ToolSummary 'Shared tree (~/.agents)' $sharedResult
     if ($null -ne $codexResult) {
@@ -263,6 +279,9 @@ if (-not (Test-InstallTool $Tools 'claude')) {
     }
     if ($null -ne $geminiResult) {
         Write-ToolSummary "Gemini CLI ($(Get-GeminiTargetHome))" $geminiResult
+    }
+    if ($null -ne $antigravityResult) {
+        Write-ToolSummary "Antigravity CLI ($(Get-AntigravityTargetHome))" $antigravityResult
     }
     if ($nonClaudeFail -gt 0) {
         Write-Host ""
@@ -909,6 +928,17 @@ if (Test-InstallTool $Tools 'gemini') {
     $SYNC_MISS += $geminiResult.Miss
 }
 
+# The Antigravity CLI target, when the tool selection names it (#1147).
+if (Test-InstallTool $Tools 'antigravity') {
+    Write-Host ""
+    Write-InfoMessage "Antigravity CLI target 동기화:"
+    $antigravityResult = Test-AntigravityTarget -RepoDir $BackupDir
+    $SYNC_TOTAL += $antigravityResult.Ok + $antigravityResult.Diff + $antigravityResult.Miss
+    $SYNC_OK += $antigravityResult.Ok
+    $SYNC_DIFF += $antigravityResult.Diff
+    $SYNC_MISS += $antigravityResult.Miss
+}
+
 # Sync summary, then the same per tool (#1083).
 Write-Host ""
 Write-ToolSummary 'Shared tree (~/.agents)' $sharedResult
@@ -918,6 +948,9 @@ if (Test-InstallTool $Tools 'codex') {
 }
 if (Test-InstallTool $Tools 'gemini') {
     Write-ToolSummary "Gemini CLI ($(Get-GeminiTargetHome))" $geminiResult
+}
+if (Test-InstallTool $Tools 'antigravity') {
+    Write-ToolSummary "Antigravity CLI ($(Get-AntigravityTargetHome))" $antigravityResult
 }
 Write-Host "  ─────────────────────────────────────────"
 Write-Host "  동기화 검사:   ${SYNC_TOTAL}개"

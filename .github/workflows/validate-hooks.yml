@@ -10,6 +10,7 @@ on:
       - 'adapters/claude/hooks/**'
       - 'adapters/codex/**'
       - 'adapters/gemini/**'
+      - 'adapters/antigravity/**'
       - 'core/rules/**'
       - 'core/skills/**'
       - 'hooks/**'
@@ -264,6 +265,17 @@ jobs:
         # verify.ps1 -Tools gemini. The Windows job below runs it natively.
         run: pwsh -NoProfile -File tests/scripts/test-install-gemini.ps1
 
+      - name: Run Antigravity target installer test
+        # #1147: install.sh --tools antigravity (and agy alias) and
+        # verify.sh in a scratch HOME; hooks.json, config.json and ~/.gemini
+        # stay intact.
+        run: bash tests/scripts/test-install-antigravity.sh
+
+      - name: Run Antigravity target installer test (PowerShell)
+        # #1147: PowerShell counterpart for install.ps1 -Tools antigravity and
+        # verify.ps1. The Windows job below runs it natively.
+        run: pwsh -NoProfile -File tests/scripts/test-install-antigravity.ps1
+
       - name: Run Codex config template and rules grammar test
         # #1078: the config.toml templates parse as TOML with documented keys
         # only, and rules/default.rules is prefix_rule() calls whose examples
@@ -355,6 +367,11 @@ jobs:
         # #1124: native Windows coverage for install.ps1 -Tools gemini.
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-gemini.ps1
+
+      - name: Run Antigravity target installer test on native Windows
+        # #1147: native Windows coverage for install.ps1 -Tools antigravity.
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test-install-antigravity.ps1
 
       - name: Run tool selection installer test on native Windows
         # #1083: verify.ps1 compares the Windows settings profile only here, so

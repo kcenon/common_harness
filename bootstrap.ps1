@@ -788,7 +788,7 @@ function Resolve-BootstrapTools {
         Write-Fail "$_"
     }
     if ($choice.Source -eq 'detected') {
-        Write-Info "Tools: $($choice.Tools) (found on this machine; choose with `$env:INSTALL_TOOLS = 'claude,codex,gemini')"
+        Write-Info "Tools: $($choice.Tools) (found on this machine; choose with `$env:INSTALL_TOOLS = 'claude,codex,gemini,antigravity')"
     } else {
         Write-Info "Tools: $($choice.Tools)"
     }
@@ -831,6 +831,24 @@ function Install-BootstrapGemini {
     Install-GeminiTarget -RepoDir $InstallDir -ContentLanguage $language
 }
 
+# The shared tree, unless the global install wrote it in this run, and the
+# Antigravity CLI adapter (scripts/lib/antigravity-target.ps1).
+function Install-BootstrapAntigravity {
+    Write-Info "Antigravity CLI adapter 설치 중..."
+    . (Join-Path $InstallDir 'scripts' 'install-manifest.ps1')
+    . (Join-Path $InstallDir 'scripts' 'lib' 'shared-instructions.ps1')
+    . (Join-Path $InstallDir 'scripts' 'lib' 'antigravity-target.ps1')
+    $language = $script:contentLanguage
+    if (-not $language) { $language = $env:CONTENT_LANGUAGE }
+    if (-not $language) { $language = Read-SettingsContentLanguage -Path (Join-Path $ClaudeDir 'settings.json') }
+    if (-not $language) { $language = 'english' }
+    if (-not $script:BootstrapSharedInstalled) {
+        Install-SharedInstructions -RepoDir $InstallDir -ContentLanguage $language
+        $script:BootstrapSharedInstalled = $true
+    }
+    Install-AntigravityTarget -RepoDir $InstallDir -ContentLanguage $language
+}
+
 # ── Main ─────────────────────────────────────────────────────
 
 function Invoke-Main {
@@ -844,6 +862,7 @@ function Invoke-Main {
         # Non-Claude tools only: no Claude Code CLI check, no install type, no ~/.claude.
         if (Test-InstallTool $tools 'codex') { Install-BootstrapCodex }
         if (Test-InstallTool $tools 'gemini') { Install-BootstrapGemini }
+        if (Test-InstallTool $tools 'antigravity') { Install-BootstrapAntigravity }
         Write-Host ""
         Write-Ok "설치 완료! (shared tree: ~/.agents, tools: $tools)"
         Write-Info "확인: cd $InstallDir; ./scripts/verify.ps1 -Tools $tools"
@@ -879,6 +898,9 @@ function Invoke-Main {
     }
     if ((Test-InstallTool $tools 'gemini') -and $installType -ne '4') {
         Install-BootstrapGemini
+    }
+    if ((Test-InstallTool $tools 'antigravity') -and $installType -ne '4') {
+        Install-BootstrapAntigravity
     }
 
     Write-Host ""

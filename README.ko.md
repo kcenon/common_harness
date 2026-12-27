@@ -103,6 +103,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 | Hooks 레퍼런스 | [HOOKS.md](HOOKS.md) |
 | Codex CLI 어댑터: 설치, 에이전트 역할, 설정 템플릿, 명령 규칙 | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
 | Gemini CLI 어댑터: 설치, 서브에이전트, 설정 자동 병합 | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
+| Antigravity CLI (`agy`) 어댑터: 설치, 서브에이전트, 공존 | [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md) |
 | 사전 요구 사항과 호환성 | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | 설치기 내부 (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | 브랜치 모델과 릴리스 절차 | [docs/branching-strategy.md](docs/branching-strategy.md) |

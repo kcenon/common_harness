@@ -43,7 +43,7 @@ mirror_path() {
         [ -d "$p" ] || continue
         for f in "$p"/*; do
             n="${f##*/}"
-            case "$n" in claude | codex) continue ;; esac
+            case "$n" in claude | codex | gemini | agy) continue ;; esac
             [ -x "$f" ] && [ ! -e "$dir/$n" ] && ln -s "$f" "$dir/$n"
         done
     done
@@ -54,7 +54,7 @@ mirror_path "$WORK/sys"
 run_install() {
     local h="$1"
     shift
-    env -u CODEX_HOME -u INSTALL_TOOLS HOME="$h" USERPROFILE="$h" PATH="$WORK/bin:$WORK/sys" \
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME -u INSTALL_TOOLS HOME="$h" USERPROFILE="$h" PATH="$WORK/bin:$WORK/sys" \
         AGENT_LANGUAGE=english CONTENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
         bash "$REPO_ROOT/scripts/install.sh" "$@" < /dev/null > "$OUT" 2>&1
 }
@@ -64,7 +64,7 @@ run_verify() {
     local h="$1"
     shift
     VRC=0
-    env -u CODEX_HOME HOME="$h" bash "$REPO_ROOT/scripts/verify.sh" "$@" > "$OUT" 2>&1 || VRC=$?
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME HOME="$h" PATH="$WORK/bin:$WORK/sys" bash "$REPO_ROOT/scripts/verify.sh" "$@" > "$OUT" 2>&1 || VRC=$?
 }
 
 # tree_digest <dir>: every file below <dir> with its hash, sorted.

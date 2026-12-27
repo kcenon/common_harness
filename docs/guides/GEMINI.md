@@ -12,7 +12,7 @@ The installers configure `context.fileName`, shared global instructions (`GEMINI
 
 In `hooks` v4.0.0 (`#1146`), client-side `BeforeTool` command guard hooks (`hooks/before-tool.*`, `hooks/guards/`, `hooks/lib/`, and `common-harness-guards` in `settings.json`) were retired. Runtime tool safety relies on Gemini CLI's built-in sandbox and interactive approval prompts.
 
-> **Ecosystem note (fact G6)**: On 2026-06-18 Google transitioned consumer tiers of Gemini CLI (Google AI Pro/Ultra and free individual accounts) to Antigravity CLI (`agy`), while paid API key and enterprise Gemini Code Assist users remain on Gemini CLI. For Antigravity CLI (`agy`), see [docs/design/antigravity-adapter.md](../design/antigravity-adapter.md).
+> **Ecosystem note (fact G6)**: On 2026-06-18 Google transitioned consumer tiers of Gemini CLI (Google AI Pro/Ultra and free individual accounts) to Antigravity CLI (`agy`), while paid API key and enterprise Gemini Code Assist users remain on Gemini CLI. For Antigravity CLI (`agy`), see [docs/guides/ANTIGRAVITY.md](ANTIGRAVITY.md) and [docs/design/antigravity-adapter.md](../design/antigravity-adapter.md).
 
 ## What Is Installed
 

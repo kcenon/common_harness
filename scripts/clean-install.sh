@@ -161,6 +161,7 @@ resolve_install_tools "${ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${LEGACY_CODEX:-${INST
 CLAUDE_ROOT="$HOME/.claude"
 CODEX_ROOT="${CODEX_HOME:-$HOME/.codex}"
 GEMINI_ROOT="${GEMINI_HOME:-$HOME/.gemini}"
+ANTIGRAVITY_ROOT="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}"
 AGENTS_ROOT="$HOME/.agents"
 
 target_root() {
@@ -168,6 +169,7 @@ target_root() {
         claude) printf '%s\n' "$CLAUDE_ROOT" ;;
         codex) printf '%s\n' "$CODEX_ROOT" ;;
         gemini) printf '%s\n' "$GEMINI_ROOT" ;;
+        antigravity) printf '%s\n' "$ANTIGRAVITY_ROOT" ;;
         agents) printf '%s\n' "$AGENTS_ROOT" ;;
     esac
 }
@@ -177,7 +179,22 @@ target_label() {
         claude) echo "Claude Code" ;;
         codex) echo "Codex CLI" ;;
         gemini) echo "Gemini CLI" ;;
+        antigravity) echo "Antigravity CLI" ;;
         agents) echo "Shared tree" ;;
+    esac
+}
+
+target_manifest() {
+    case "$1" in
+        antigravity) echo ".install-manifest-agy.json" ;;
+        *) echo ".install-manifest.json" ;;
+    esac
+}
+
+target_probe_root() {
+    case "$1" in
+        antigravity) printf '%s\n' "$WORK/probe/home/.gemini/config" ;;
+        *) printf '%s\n' "$WORK/probe/home/.$1" ;;
     esac
 }
 
@@ -186,14 +203,15 @@ trap 'rm -rf "$WORK"' EXIT
 
 # probe_path_set: runs install.sh into a scratch HOME; see the header.
 probe_path_set() {
-    local probe="$WORK/probe" tools="claude,codex,gemini"
+    local probe="$WORK/probe" tools="claude,codex,gemini,antigravity"
     mkdir -p "$probe/home" "$probe/bin"
     printf '#!/bin/sh\necho "claude (clean-install path probe)"\n' > "$probe/bin/claude"
     chmod +x "$probe/bin/claude"
     echo "Finding the paths the installer writes (a test install into a scratch HOME)..."
     if ! env -u CLAUDE_MEMORY_REPO_URL -u INSTALL_TOOLS -u INSTALL_CODEX -u INSTALL_TYPE \
         -u UNINSTALL_TOOL -u PROJECT_DIR -u BOOTSTRAP_FORCE -u MANIFEST_PATH \
-        HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" GEMINI_HOME="$probe/home/.gemini" \
+        HOME="$probe/home" USERPROFILE="$probe/home" CODEX_HOME="$probe/home/.codex" \
+        GEMINI_HOME="$probe/home/.gemini" ANTIGRAVITY_HOME="$probe/home/.gemini/config" \
         PATH="$probe/bin:$PATH" LAUNCHD_TARGET_DIR="$probe/launchd" SYSTEMD_USER_DIR="$probe/systemd" \
         AGENT_LANGUAGE=english CONTENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
         bash "$SCRIPT_DIR/install.sh" --tools "$tools" --type 1 --yes < /dev/null > "$probe/log" 2>&1; then
@@ -215,9 +233,8 @@ list_target() {
     "$_manifest_json_tool" - "$@" << 'PY'
 import json, os, re, sys
 
-target, root, probe_root, again = sys.argv[1:5]
-extra = sys.argv[5:]
-MANIFEST = ".install-manifest.json"
+target, root, probe_root, again, MANIFEST = sys.argv[1:6]
+extra = sys.argv[6:]
 
 
 def files_of(path):
@@ -305,16 +322,16 @@ probe_path_set
 CLEANED=""
 SETTINGS_FILE=""
 SETTINGS_DROPPED=0
-for t in claude codex gemini agents; do
+for t in claude codex gemini antigravity agents; do
     root="$(target_root "$t")"
     selected=0
     case "$t" in
-        claude | codex | gemini) install_tools_has "$INSTALL_TOOLS" "$t" && selected=1 ;;
+        claude | codex | gemini | antigravity) install_tools_has "$INSTALL_TOOLS" "$t" && selected=1 ;;
         agents) selected=1 ;;
     esac
     extra=()
     [ "$t" != claude ] || extra=(.full-suite-active)
-    list_target "$t" "$root" "$WORK/probe/home/.$t" "$selected" ${extra[@]+"${extra[@]}"} > "$WORK/$t.out" \
+    list_target "$t" "$root" "$(target_probe_root "$t")" "$selected" "$(target_manifest "$t")" ${extra[@]+"${extra[@]}"} > "$WORK/$t.out" \
         || die "the files of $(target_label "$t") could not be listed; nothing was changed."
     if grep -q '^ERROR' "$WORK/$t.out"; then
         die "$(grep '^ERROR' "$WORK/$t.out" | cut -f2-); nothing was changed."
@@ -359,11 +376,11 @@ N_BACKUP="$(wc -l < "$WORK/backup.list" | tr -d ' ')"
 echo ""
 echo "Clean install"
 if [ "$INSTALL_TOOLS_SOURCE" = detected ]; then
-    echo "  Tools to install: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
+    echo "  Tools to install: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini,antigravity)"
 else
     echo "  Tools to install: $INSTALL_TOOLS"
 fi
-for t in claude codex gemini agents; do
+for t in claude codex gemini antigravity agents; do
     root="$(target_root "$t")"
     eval "found=\$FOUND_$t selected=\$SELECTED_$t"
     case " $CLEANED " in
@@ -377,7 +394,7 @@ for t in claude codex gemini agents; do
         *) state="nothing installed, left alone" ;;
     esac
     [ "$found" = 1 ] && found=yes || found=no
-    printf '  %-12s %s  installed: %s  -> %s\n' "$(target_label "$t")" "$root" "$found" "$state"
+    printf '  %-15s %s  installed: %s  -> %s\n' "$(target_label "$t")" "$root" "$found" "$state"
 done
 echo ""
 echo "Files to back up and remove ($N_REMOVE):"
@@ -400,7 +417,7 @@ if [ -s "$WORK/keep.list" ]; then
         printf '  %s/%s (%s)\n' "$(target_root "$t")" "$key" "$why"
     done < "$WORK/keep.list"
 fi
-for t in claude codex gemini; do
+for t in claude codex gemini antigravity; do
     eval "found=\$FOUND_$t selected=\$SELECTED_$t"
     if [ "$found" = 1 ] && [ "$selected" = 0 ]; then
         echo ""
@@ -479,7 +496,7 @@ bash "$SCRIPT_DIR/verify.sh" || rc=$?
 echo ""
 if [ "$N_BACKUP" != 0 ]; then
     echo "Clean install done. The previous files are in $BACKUP"
-    echo "  (claude/, codex/, agents/ hold paths relative to ~/.claude, the Codex home and ~/.agents)."
+    echo "  (claude/, codex/, gemini/, antigravity/, agents/ hold paths relative to ~/.claude, the Codex home, the Gemini home, the Antigravity home and ~/.agents)."
     echo "  To put one back: cp -p \"$BACKUP/claude/<path>\" \"$CLAUDE_ROOT/<path>\""
 else
     echo "Clean install done. There was nothing to back up."

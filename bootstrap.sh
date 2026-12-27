@@ -758,7 +758,7 @@ resolve_bootstrap_tools() {
     resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" \
         || error "$(resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" 2>&1 >/dev/null)"
     if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-        info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
+        info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini,antigravity)"
     else
         info "Tools: $INSTALL_TOOLS"
     fi
@@ -806,6 +806,27 @@ install_bootstrap_gemini() {
     install_gemini_target "$INSTALL_DIR" || error "Gemini target install failed. See the message above."
 }
 
+# install_bootstrap_antigravity: the shared tree, unless the global install wrote
+# it in this run, and the Antigravity CLI adapter (scripts/lib/antigravity-target.sh).
+install_bootstrap_antigravity() {
+    info "Antigravity CLI adapter 설치 중..."
+    if ! type manifest_copy_file >/dev/null 2>&1; then
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/install-manifest.sh"
+    fi
+    if [ "${BOOTSTRAP_SHARED_INSTALLED:-0}" != "1" ]; then
+        [ -n "${CONTENT_LANGUAGE:-}" ] || CONTENT_LANGUAGE="$(read_settings_content_language "$HOME/.claude/settings.json")"
+        CONTENT_LANGUAGE="${CONTENT_LANGUAGE:-english}"
+        # shellcheck disable=SC1091
+        source "$INSTALL_DIR/scripts/lib/shared-instructions.sh"
+        install_shared_instructions "$INSTALL_DIR" || error "~/.agents could not be installed."
+        BOOTSTRAP_SHARED_INSTALLED=1
+    fi
+    # shellcheck disable=SC1091
+    source "$INSTALL_DIR/scripts/lib/antigravity-target.sh"
+    install_antigravity_target "$INSTALL_DIR" || error "Antigravity target install failed. See the message above."
+}
+
 # 메인 실행
 main() {
     check_dependencies
@@ -821,6 +842,9 @@ main() {
         fi
         if install_tools_has "$INSTALL_TOOLS" gemini; then
             install_bootstrap_gemini
+        fi
+        if install_tools_has "$INSTALL_TOOLS" antigravity; then
+            install_bootstrap_antigravity
         fi
         echo ""
         success "설치 완료! (shared tree: ~/.agents, tools: $INSTALL_TOOLS)"
@@ -857,6 +881,9 @@ main() {
     if install_tools_has "$INSTALL_TOOLS" gemini && [ "$INSTALL_TYPE" != "4" ]; then
         install_bootstrap_gemini
     fi
+    if install_tools_has "$INSTALL_TOOLS" antigravity && [ "$INSTALL_TYPE" != "4" ]; then
+        install_bootstrap_antigravity
+    fi
 
     echo ""
     echo "======================================================"
@@ -873,6 +900,9 @@ main() {
     fi
     if install_tools_has "$INSTALL_TOOLS" gemini && [ "$INSTALL_TYPE" != "4" ]; then
         echo "  📂 Gemini CLI: ${GEMINI_HOME:-$HOME/.gemini} (shared tree: ~/.agents)"
+    fi
+    if install_tools_has "$INSTALL_TOOLS" antigravity && [ "$INSTALL_TYPE" != "4" ]; then
+        echo "  📂 Antigravity CLI: ${ANTIGRAVITY_HOME:-$HOME/.gemini/config} (shared tree: ~/.agents)"
     fi
 
     echo ""
