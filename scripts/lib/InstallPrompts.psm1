@@ -1,4 +1,4 @@
-# scripts/lib/InstallPrompts.psm1
+﻿# scripts/lib/InstallPrompts.psm1
 # Shared installer prompts. Imported by bootstrap.ps1 and scripts/install.ps1.
 # Mirror of scripts/lib/install-prompts.sh; both files are the single source
 # of truth for prompt strings and value mappings. Drift between the two
@@ -367,27 +367,32 @@ function Set-GitIdentitySeed {
 # INSTALL_CODEX, else from detection.
 
 function ConvertTo-InstallToolList {
-    # Returns the comma list in install order (claude, codex, gemini), each tool
-    # once. Throws on a tool with no adapter, or on a list that names none.
+    # Returns the comma list in install order (claude, codex, gemini,
+    # antigravity), each tool once (accepting agy as an alias for antigravity).
+    # Throws on a tool with no adapter, or on a list that names none.
     [OutputType([string])]
     param([AllowEmptyString()][string]$List)
     $claude = $false
     $codex = $false
     $gemini = $false
+    $antigravity = $false
     foreach ($item in (($List.ToLowerInvariant() -replace '\s', '') -split ',')) {
         switch -CaseSensitive ($item) {
             '' { }
             'claude' { $claude = $true }
             'codex' { $codex = $true }
             'gemini' { $gemini = $true }
-            default { throw "unknown tool '$item' (known: claude, codex, gemini)" }
+            'antigravity' { $antigravity = $true }
+            'agy' { $antigravity = $true }
+            default { throw "unknown tool '$item' (known: claude, codex, gemini, antigravity)" }
         }
     }
     $out = @()
     if ($claude) { $out += 'claude' }
     if ($codex) { $out += 'codex' }
     if ($gemini) { $out += 'gemini' }
-    if ($out.Count -eq 0) { throw 'the tool list is empty (known: claude, codex, gemini)' }
+    if ($antigravity) { $out += 'antigravity' }
+    if ($out.Count -eq 0) { throw 'the tool list is empty (known: claude, codex, gemini, antigravity)' }
     return ($out -join ',')
 }
 
@@ -418,6 +423,11 @@ function Find-InstallTools {
     if ((Get-Command gemini -ErrorAction SilentlyContinue) -or
         (Test-Path -LiteralPath (Join-Path $geminiHome '.install-manifest.json') -PathType Leaf)) {
         $out += 'gemini'
+    }
+    $antigravityHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME } else { Join-Path (Join-Path $HOME '.gemini') 'config' }
+    if ((Get-Command agy -ErrorAction SilentlyContinue) -or
+        (Test-Path -LiteralPath (Join-Path $antigravityHome '.install-manifest-agy.json') -PathType Leaf)) {
+        $out += 'antigravity'
     }
     if ($out.Count -eq 0) { return 'claude' }
     return ($out -join ',')

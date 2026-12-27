@@ -34,11 +34,13 @@ claude_config_backup/
 │   │   ├── agents/             # Generated Codex agent files (<name>.toml); do not edit
 │   │   ├── config/             # config.toml templates (POSIX, Windows); see docs/guides/CODEX.md
 │   │   └── rules/              # Codex command rules (default.rules)
-│   └── gemini/
-│       └── agents/             # Generated Gemini CLI agent files (<name>.md); do not edit
+│   ├── gemini/
+│   │   └── agents/             # Generated Gemini CLI agent files (<name>.md); do not edit
+│   └── antigravity/
+│       └── agents/             # Generated Antigravity CLI subagent files (<name>/agent.md); do not edit
 │
 ├── tools/                       # Build scripts (epic #1074)
-│   ├── gen_agents.py           # Writes project/.claude/agents/, adapters/codex/agents/, and adapters/gemini/agents/
+│   ├── gen_agents.py           # Writes project/.claude/agents/, adapters/codex/agents/, adapters/gemini/agents/, and adapters/antigravity/agents/
 │   ├── gen_rules.py            # Writes project/.claude/rules/, project/.claude/reference/ and the routing table from core/rules/
 │   └── gen_skills.py           # Writes global/skills/_internal/ and project/.claude/skills/ from core/skills/ and adapters/claude/skills/
 │
@@ -223,7 +225,7 @@ claude_config_backup/
 
 ## Target Layout
 
-The tree above is the layout today. Epic #1074 (done) moved the sources to a tool-neutral tree under `core/` (instructions, rules, skills, agents) with one adapter per tool under `adapters/`; the build scripts are under `tools/`, and the install and verify scripts stay under `scripts/`. Legacy command guard hooks in `core/guards/` were retired in `#1146` in favor of native boundaries (`permissions.deny`, sandbox, Codex `rules/default.rules`, Git hooks), leaving lifecycle hooks under `adapters/claude/hooks/` (`prune-permission-rules.{sh,ps1}`). The agent roles are written once in `core/agents/` (#1081): edit a role there and its Claude Code settings in `adapters/claude/agents/`, then run `python3 tools/gen_agents.py`, which writes `project/.claude/agents/`, `adapters/codex/agents/`, and `adapters/gemini/agents/`. The instructions, the rules and the skills are described in the sections below. Generated files are not edited by hand: CI fails when one differs from what its script writes.
+The tree above is the layout today. Epic #1074 (done) moved the sources to a tool-neutral tree under `core/` (instructions, rules, skills, agents) with one adapter per tool under `adapters/`; the build scripts are under `tools/`, and the install and verify scripts stay under `scripts/`. Legacy command guard hooks in `core/guards/` were retired in `#1146` in favor of native boundaries (`permissions.deny`, sandbox, Codex `rules/default.rules`, Git hooks), leaving lifecycle hooks under `adapters/claude/hooks/` (`prune-permission-rules.{sh,ps1}`). The agent roles are written once in `core/agents/` (#1081): edit a role there and its Claude Code settings in `adapters/claude/agents/`, then run `python3 tools/gen_agents.py`, which writes `project/.claude/agents/`, `adapters/codex/agents/`, `adapters/gemini/agents/`, and `adapters/antigravity/agents/`. The instructions, the rules and the skills are described in the sections below. Generated files are not edited by hand: CI fails when one differs from what its script writes.
 
 [docs/design/tool-neutral-layout.md](../design/tool-neutral-layout.md) holds the target tree, the installed locations per tool, the order of the stages, and the tool facts each choice rests on, with what is not verified yet.
 

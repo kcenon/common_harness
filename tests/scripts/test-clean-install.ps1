@@ -35,7 +35,7 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $pwshPath = (Get-Process -Id $PID).Path
 $sep = [System.IO.Path]::PathSeparator
 $saved = @{}
-$envNames = 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL',
+$envNames = 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL',
     'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL', 'MANIFEST_PATH'
 foreach ($name in $envNames) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -115,9 +115,9 @@ try {
     New-FakeCommand $claudeBin 'claude'
     New-FakeCommand $codexBin 'codex'
     $sysPath = @($saved['PATH'] -split [regex]::Escape([string]$sep) | Where-Object {
-        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude' })
+        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude', 'gemini', 'agy' })
     }) -join $sep
-    foreach ($name in 'CODEX_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'MANIFEST_PATH') {
+    foreach ($name in 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'MANIFEST_PATH') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     $env:AGENT_LANGUAGE = 'english'

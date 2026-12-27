@@ -103,6 +103,7 @@ From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `
 | Hooks reference | [HOOKS.md](HOOKS.md) |
 | Codex CLI adapter: install, agent roles, config template, command rules | [docs/guides/CODEX.md](docs/guides/CODEX.md) |
 | Gemini CLI adapter: install, subagents, settings auto-merge | [docs/guides/GEMINI.md](docs/guides/GEMINI.md) |
+| Antigravity CLI (`agy`) adapter: install, subagents, coexistence | [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md) |
 | Prerequisites and compatibility | [PREREQUISITES.md](PREREQUISITES.md), [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Installer internals (manifest, prune, drift) | [docs/install.md](docs/install.md) |
 | Branch model and release workflow | [docs/branching-strategy.md](docs/branching-strategy.md) |

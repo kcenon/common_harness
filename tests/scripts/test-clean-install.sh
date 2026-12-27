@@ -47,7 +47,7 @@ mirror_path() {
         done
     done
 }
-mirror_path "$WORK/sys" claude codex
+mirror_path "$WORK/sys" claude codex gemini agy
 
 mkdir -p "$WORK/claude-bin" "$WORK/codex-bin"
 printf '#!/bin/sh\necho "claude test"\n' > "$WORK/claude-bin/claude"
@@ -67,7 +67,7 @@ TPATH="$WORK/claude-bin:$WORK/codex-bin:$WORK/sys"
 run_in() {
     local h="$1"
     shift
-    env -u CODEX_HOME -u INSTALL_TOOLS -u INSTALL_CODEX -u UNINSTALL_TOOL -u INSTALL_TYPE \
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME -u INSTALL_TOOLS -u INSTALL_CODEX -u UNINSTALL_TOOL -u INSTALL_TYPE \
         -u CLAUDE_MEMORY_REPO_URL -u MANIFEST_PATH -u BOOTSTRAP_FORCE \
         HOME="$h" USERPROFILE="$h" PATH="$TPATH" CONTENT_LANGUAGE=english \
         AGENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n "$@"

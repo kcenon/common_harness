@@ -195,9 +195,10 @@ if [ -z "$VERIFY_TOOLS" ]; then
     [ ! -f "$HOME/.claude/.install-manifest.json" ] || VERIFY_TOOLS="claude"
     [ ! -f "${CODEX_HOME:-$HOME/.codex}/.install-manifest.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}codex"
     [ ! -f "${GEMINI_HOME:-$HOME/.gemini}/.install-manifest.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}gemini"
+    [ ! -f "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/.install-manifest-agy.json" ] || VERIFY_TOOLS="${VERIFY_TOOLS:+$VERIFY_TOOLS,}antigravity"
 fi
 VERIFY_TOOLS="$(normalize_install_tools "${VERIFY_TOOLS:-claude}")" || exit 2
-info "Tools: $VERIFY_TOOLS (choose with --tools claude,codex,gemini)"
+info "Tools: $VERIFY_TOOLS (choose with --tools claude,codex,gemini,antigravity)"
 if install_tools_has "$VERIFY_TOOLS" codex; then
     # shellcheck disable=SC1091
     . "$BACKUP_DIR/scripts/lib/codex-target.sh"
@@ -205,6 +206,10 @@ fi
 if install_tools_has "$VERIFY_TOOLS" gemini; then
     # shellcheck disable=SC1091
     . "$BACKUP_DIR/scripts/lib/gemini-target.sh"
+fi
+if install_tools_has "$VERIFY_TOOLS" antigravity; then
+    # shellcheck disable=SC1091
+    . "$BACKUP_DIR/scripts/lib/antigravity-target.sh"
 fi
 
 SYNC_TOTAL=0
@@ -365,6 +370,15 @@ if ! install_tools_has "$VERIFY_TOOLS" claude; then
         verify_gemini_target "$BACKUP_DIR"
         _non_claude_fail=$((_non_claude_fail + GEMINI_VERIFY_DIFF + GEMINI_VERIFY_MISS))
     fi
+    if install_tools_has "$VERIFY_TOOLS" antigravity; then
+        echo ""
+        echo "======================================================"
+        info "Antigravity CLI target (source vs $(antigravity_target_home))"
+        echo "======================================================"
+        echo ""
+        verify_antigravity_target "$BACKUP_DIR"
+        _non_claude_fail=$((_non_claude_fail + ANTIGRAVITY_VERIFY_DIFF + ANTIGRAVITY_VERIFY_MISS))
+    fi
     echo ""
     tool_summary_line "Shared tree (~/.agents)" "$SHARED_OK" "$SHARED_DIFF" "$SHARED_MISS"
     if install_tools_has "$VERIFY_TOOLS" codex; then
@@ -372,6 +386,9 @@ if ! install_tools_has "$VERIFY_TOOLS" claude; then
     fi
     if install_tools_has "$VERIFY_TOOLS" gemini; then
         tool_summary_line "Gemini CLI ($(gemini_target_home))" "$GEMINI_VERIFY_OK" "$GEMINI_VERIFY_DIFF" "$GEMINI_VERIFY_MISS"
+    fi
+    if install_tools_has "$VERIFY_TOOLS" antigravity; then
+        tool_summary_line "Antigravity CLI ($(antigravity_target_home))" "$ANTIGRAVITY_VERIFY_OK" "$ANTIGRAVITY_VERIFY_DIFF" "$ANTIGRAVITY_VERIFY_MISS"
     fi
     if [ "$_non_claude_fail" -gt 0 ]; then
         echo ""
@@ -837,6 +854,17 @@ if install_tools_has "$VERIFY_TOOLS" gemini; then
     SYNC_MISS=$((SYNC_MISS + GEMINI_VERIFY_MISS))
 fi
 
+# The Antigravity CLI target, when the tool selection names it (#1147).
+if install_tools_has "$VERIFY_TOOLS" antigravity; then
+    echo ""
+    info "Antigravity CLI target 동기화:"
+    verify_antigravity_target "$BACKUP_DIR"
+    SYNC_TOTAL=$((SYNC_TOTAL + ANTIGRAVITY_VERIFY_OK + ANTIGRAVITY_VERIFY_DIFF + ANTIGRAVITY_VERIFY_MISS))
+    SYNC_OK=$((SYNC_OK + ANTIGRAVITY_VERIFY_OK))
+    SYNC_DIFF=$((SYNC_DIFF + ANTIGRAVITY_VERIFY_DIFF))
+    SYNC_MISS=$((SYNC_MISS + ANTIGRAVITY_VERIFY_MISS))
+fi
+
 # Sync summary, then the same per tool (#1083).
 echo ""
 tool_summary_line "Shared tree (~/.agents)" "$SHARED_OK" "$SHARED_DIFF" "$SHARED_MISS"
@@ -846,6 +874,9 @@ if install_tools_has "$VERIFY_TOOLS" codex; then
 fi
 if install_tools_has "$VERIFY_TOOLS" gemini; then
     tool_summary_line "Gemini CLI ($(gemini_target_home))" "$GEMINI_VERIFY_OK" "$GEMINI_VERIFY_DIFF" "$GEMINI_VERIFY_MISS"
+fi
+if install_tools_has "$VERIFY_TOOLS" antigravity; then
+    tool_summary_line "Antigravity CLI ($(antigravity_target_home))" "$ANTIGRAVITY_VERIFY_OK" "$ANTIGRAVITY_VERIFY_DIFF" "$ANTIGRAVITY_VERIFY_MISS"
 fi
 echo "  ─────────────────────────────────────────"
 echo "  동기화 검사:   ${SYNC_TOTAL}개"

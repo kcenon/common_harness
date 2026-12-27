@@ -46,13 +46,14 @@ mirror_path() {
         done
     done
 }
-mirror_path "$WORK/sys" claude codex gemini
+mirror_path "$WORK/sys" claude codex gemini agy
 
-mkdir -p "$WORK/claude-bin" "$WORK/codex-bin"
+mkdir -p "$WORK/claude-bin" "$WORK/codex-bin" "$WORK/agy-bin"
 printf '#!/bin/sh\necho "claude test"\n' > "$WORK/claude-bin/claude"
 printf '#!/bin/sh\necho "codex test"\n' > "$WORK/codex-bin/codex"
+printf '#!/bin/sh\necho "agy test"\n' > "$WORK/agy-bin/agy"
 printf '#!/bin/sh\nexit 0\n' > "$WORK/claude-bin/npm"
-chmod +x "$WORK/claude-bin/claude" "$WORK/codex-bin/codex" "$WORK/claude-bin/npm"
+chmod +x "$WORK/claude-bin/claude" "$WORK/codex-bin/codex" "$WORK/agy-bin/agy" "$WORK/claude-bin/npm"
 
 new_home() {
     local h="$WORK/$1 home"
@@ -69,7 +70,7 @@ run_install() {
     local h="$1"
     shift
     RC=0
-    env -u CODEX_HOME -u GEMINI_HOME -u INSTALL_TOOLS -u INSTALL_CODEX -u UNINSTALL_TOOL -u INSTALL_TYPE -u CONTENT_LANGUAGE \
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME -u INSTALL_TOOLS -u INSTALL_CODEX -u UNINSTALL_TOOL -u INSTALL_TYPE -u CONTENT_LANGUAGE \
         HOME="$h" USERPROFILE="$h" PATH="$TPATH" $LANG_ENV \
         AGENT_LANGUAGE=english INSTALL_NPM=n CREATE_LOCAL=n \
         bash "$REPO_ROOT/scripts/install.sh" "$@" < /dev/null > "$OUT" 2>&1 || RC=$?
@@ -80,7 +81,7 @@ run_verify() {
     local h="$1"
     shift
     VRC=0
-    env -u CODEX_HOME -u GEMINI_HOME HOME="$h" PATH="$TPATH" bash "$REPO_ROOT/scripts/verify.sh" "$@" > "$OUT" 2>&1 || VRC=$?
+    env -u CODEX_HOME -u GEMINI_HOME -u ANTIGRAVITY_HOME HOME="$h" PATH="$TPATH" bash "$REPO_ROOT/scripts/verify.sh" "$@" > "$OUT" 2>&1 || VRC=$?
 }
 
 if command -v sha256sum > /dev/null 2>&1; then HASH=(sha256sum); else HASH=(shasum -a 256); fi
@@ -126,6 +127,12 @@ echo "=== Tool list and detection (install-prompts.sh) ==="
     # Code, although the install type is a Claude Code choice.
     HOME="$WORK" PATH="$WORK/codex-bin:$WORK/sys" resolve_install_tools "" "" "1" \
         && [ "$INSTALL_TOOLS" = "claude,codex" ] && [ "$INSTALL_TOOLS_SOURCE" = detected ] && echo ok11
+    # Defect: agy alias is not normalized to antigravity, or agy/manifest
+    # detection fails.
+    [ "$(normalize_install_tools 'AGY, codex')" = "codex,antigravity" ] && echo ok12
+    [ "$(HOME="$WORK" PATH="$WORK/agy-bin:$WORK/sys" detect_install_tools)" = "antigravity" ] && echo ok13
+    mkdir -p "$H/.gemini/config" && echo '{}' > "$H/.gemini/config/.install-manifest-agy.json"
+    [ "$(HOME="$H" PATH="$WORK/sys" detect_install_tools)" = "codex,antigravity" ] && echo ok14
 ) > "$WORK/unit" 2>&1
 UNIT_LABELS=(
     "a list in any order and case comes out claude,codex, each once"
@@ -139,6 +146,9 @@ UNIT_LABELS=(
     "INSTALL_CODEX=only is codex"
     "--tools wins over INSTALL_CODEX"
     "an install type adds claude to a detected codex"
+    "agy alias normalizes to antigravity in canonical order"
+    "only agy on PATH: antigravity"
+    "antigravity manifest counts as found"
 )
 for i in "${!UNIT_LABELS[@]}"; do
     check "${UNIT_LABELS[$i]}" "grep -qx 'ok$((i + 1))' '$WORK/unit'"

@@ -20,6 +20,10 @@ function Check($cond, $msg) { if ($cond) { Pass $msg } else { Fail $msg } }
 
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "install-gemini-ps-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $work -Force | Out-Null
+$sep = [System.IO.Path]::PathSeparator
+$cleanPath = @($env:PATH -split [regex]::Escape([string]$sep) | Where-Object {
+    $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'claude', 'codex', 'gemini', 'agy' })
+}) -join $sep
 
 function New-Home($name) {
     $h = Join-Path $work "$name home"
@@ -30,8 +34,8 @@ function New-Home($name) {
 function Invoke-RepoScript($homeDir, $scriptName, $scriptArgs) {
     $saved = @{}
     $set = @{
-        HOME = $homeDir; USERPROFILE = $homeDir
-        GEMINI_HOME = $null; CODEX_HOME = $null; INSTALL_TOOLS = $null
+        HOME = $homeDir; USERPROFILE = $homeDir; PATH = $cleanPath
+        ANTIGRAVITY_HOME = $null; GEMINI_HOME = $null; CODEX_HOME = $null; INSTALL_TOOLS = $null
         AGENT_LANGUAGE = 'english'; CONTENT_LANGUAGE = 'english'; CREATE_LOCAL = 'n'
     }
     foreach ($k in $set.Keys) {

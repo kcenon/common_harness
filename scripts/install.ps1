@@ -622,10 +622,12 @@ if ($uninstallList) {
     . (Join-Path $ScriptDir 'install-manifest.ps1')
     . (Join-Path $ScriptDir 'lib' 'codex-target.ps1')
     . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
+    . (Join-Path $ScriptDir 'lib' 'antigravity-target.ps1')
     try {
         if (Test-InstallTool $uninstallList 'claude') { Uninstall-ClaudeGlobal }
         if (Test-InstallTool $uninstallList 'codex') { Uninstall-CodexTarget }
         if (Test-InstallTool $uninstallList 'gemini') { Uninstall-GeminiTarget }
+        if (Test-InstallTool $uninstallList 'antigravity') { Uninstall-AntigravityTarget }
     } catch {
         Write-Err "Uninstall failed: $_"
         exit 1
@@ -643,7 +645,7 @@ try {
 }
 $installTools = $toolChoice.Tools
 if ($toolChoice.Source -eq 'detected') {
-    Write-Info "Tools: $installTools (found on this machine; choose with -Tools claude,codex,gemini)"
+    Write-Info "Tools: $installTools (found on this machine; choose with -Tools claude,codex,gemini,antigravity)"
 } else {
     Write-Info "Tools: $installTools"
 }
@@ -654,10 +656,13 @@ if (Test-InstallTool $installTools 'codex') {
 if (Test-InstallTool $installTools 'gemini') {
     . (Join-Path $ScriptDir 'lib' 'gemini-target.ps1')
 }
+if (Test-InstallTool $installTools 'antigravity') {
+    . (Join-Path $ScriptDir 'lib' 'antigravity-target.ps1')
+}
 
 if (-not (Test-InstallTool $installTools 'claude')) {
-    # Non-Claude tools only (codex and/or gemini): the shared tree and each
-    # selected adapter. Nothing under ~/.claude is written.
+    # Non-Claude tools only (codex, gemini and/or antigravity): the shared tree
+    # and each selected adapter. Nothing under ~/.claude is written.
     . (Join-Path $ScriptDir 'install-manifest.ps1')
     $nonClaudeContentLanguage = if ($env:CONTENT_LANGUAGE) { $env:CONTENT_LANGUAGE } else { Read-SettingsContentLanguage -Path (Join-Path $HOME '.claude/settings.json') }
     if (-not $nonClaudeContentLanguage) { $nonClaudeContentLanguage = 'english' }
@@ -670,6 +675,9 @@ if (-not (Test-InstallTool $installTools 'claude')) {
         }
         if (Test-InstallTool $installTools 'gemini') {
             Install-GeminiTarget -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
+        }
+        if (Test-InstallTool $installTools 'antigravity') {
+            Install-AntigravityTarget -RepoDir $BackupDir -ContentLanguage $nonClaudeContentLanguage
         }
     } catch {
         Write-Err "Target install failed: $_"
@@ -1226,6 +1234,29 @@ if (Test-InstallTool $installTools 'gemini') {
     }
 }
 
+# ── Antigravity CLI adapter, when the tool selection names it ──
+
+if (Test-InstallTool $installTools 'antigravity') {
+    Write-Host ""
+    Write-Host "======================================================"
+    Write-Info "Antigravity CLI adapter ($(Get-AntigravityTargetHome))"
+    Write-Host "======================================================"
+    if (-not (Get-Command Invoke-ManifestTrackedCopy -ErrorAction SilentlyContinue)) {
+        . (Join-Path $ScriptDir 'install-manifest.ps1')
+    }
+    try {
+        if (-not $sharedTreeInstalled) {
+            . (Join-Path $BackupDir 'scripts' 'lib' 'shared-instructions.ps1')
+            Install-SharedInstructions -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
+            $sharedTreeInstalled = $true
+        }
+        Install-AntigravityTarget -RepoDir $BackupDir -ContentLanguage $script:contentLanguage
+    } catch {
+        Write-Err "Antigravity target install failed: $_"
+        exit 1
+    }
+}
+
 # ── Installation summary ──────────────────────────────────────
 
 Write-Host ""
@@ -1325,6 +1356,12 @@ if (Test-InstallTool $installTools 'gemini') {
     Write-Host "    - $(Get-GeminiTargetHome) (agents/, settings.json, GEMINI.md)"
 }
 
+if (Test-InstallTool $installTools 'antigravity') {
+    Write-Host "  Antigravity CLI:"
+    Write-Host "    - ~/.agents/ (shared tree)"
+    Write-Host "    - $(Get-AntigravityTargetHome) (agents/, AGENTS.md)"
+}
+
 Write-Host ""
 Write-Host "======================================================"
 Write-Info "Next steps"
@@ -1337,7 +1374,7 @@ Write-Host ""
 Write-Host "2. Set PowerShell execution policy (if needed):"
 Write-Host "     Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser"
 Write-Host ""
-Write-Host "3. Restart installed AI CLI tools (Claude Code / Codex CLI / Gemini CLI):"
+Write-Host "3. Restart installed AI CLI tools (Claude Code / Codex CLI / Gemini CLI / Antigravity CLI):"
 Write-Host "     Open a new terminal or restart current session"
 Write-Host ""
 Write-Host "4. Claude Code statusline npm packages (optional, if not installed):"

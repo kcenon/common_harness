@@ -34,11 +34,13 @@ claude_config_backup/
 │   │   ├── agents/             # 생성된 Codex 에이전트 파일 (<name>.toml), 직접 고치지 않음
 │   │   ├── config/             # config.toml 템플릿 (POSIX, Windows), docs/guides/CODEX.md 참조
 │   │   └── rules/              # Codex 명령 규칙 (default.rules)
-│   └── gemini/
-│       └── agents/             # 생성된 Gemini CLI 에이전트 파일 (<name>.md), 직접 고치지 않음
+│   ├── gemini/
+│   │   └── agents/             # 생성된 Gemini CLI 에이전트 파일 (<name>.md), 직접 고치지 않음
+│   └── antigravity/
+│       └── agents/             # 생성된 Antigravity CLI 서브에이전트 파일 (<name>/agent.md), 직접 고치지 않음
 │
 ├── tools/                       # 빌드 스크립트 (에픽 #1074)
-│   ├── gen_agents.py           # core/agents/로 project/.claude/agents/, adapters/codex/agents/, adapters/gemini/agents/를 생성
+│   ├── gen_agents.py           # core/agents/로 project/.claude/agents/, adapters/codex/agents/, adapters/gemini/agents/, adapters/antigravity/agents/를 생성
 │   ├── gen_rules.py            # core/rules/로 project/.claude/rules/, project/.claude/reference/와 라우팅 표를 생성
 │   └── gen_skills.py           # core/skills/와 adapters/claude/skills/로 global/skills/_internal/과 project/.claude/skills/를 생성
 │
@@ -213,7 +215,7 @@ claude_config_backup/
 
 ## 목표 구조
 
-위 트리는 현재 구조입니다. 에픽 #1074(완료)는 원본을 `core/`(지침, 규칙, 스킬, 에이전트) 아래의 도구 중립 트리와 `adapters/` 아래의 도구별 어댑터로 옮겼습니다. 빌드 스크립트는 `tools/`에 있고, 설치·검증 스크립트는 `scripts/`에 그대로 있습니다. 명령 가드 훅(`core/guards/` 등)은 `#1146`에서 제거되어 네이티브 경계(`permissions.deny`, 샌드박스, Codex `rules/default.rules`, Git 훅)로 대체되었고, `adapters/claude/hooks/`에는 `prune-permission-rules.{sh,ps1}`만 유지됩니다. 에이전트 역할은 `core/agents/`에 한 번만 씁니다(#1081). 역할은 거기서, 역할의 Claude Code 설정은 `adapters/claude/agents/`에서 고친 뒤 `python3 tools/gen_agents.py`를 실행하면 `project/.claude/agents/`, `adapters/codex/agents/`, `adapters/gemini/agents/`가 다시 써집니다. 지침, 규칙, 스킬은 아래 절에서 설명합니다. 생성 파일은 손으로 고치지 않습니다. 생성 파일이 스크립트 출력과 다르면 CI가 실패합니다.
+위 트리는 현재 구조입니다. 에픽 #1074(완료)는 원본을 `core/`(지침, 규칙, 스킬, 에이전트) 아래의 도구 중립 트리와 `adapters/` 아래의 도구별 어댑터로 옮겼습니다. 빌드 스크립트는 `tools/`에 있고, 설치·검증 스크립트는 `scripts/`에 그대로 있습니다. 명령 가드 훅(`core/guards/` 등)은 `#1146`에서 제거되어 네이티브 경계(`permissions.deny`, 샌드박스, Codex `rules/default.rules`, Git 훅)로 대체되었고, `adapters/claude/hooks/`에는 `prune-permission-rules.{sh,ps1}`만 유지됩니다. 에이전트 역할은 `core/agents/`에 한 번만 씁니다(#1081). 역할은 거기서, 역할의 Claude Code 설정은 `adapters/claude/agents/`에서 고친 뒤 `python3 tools/gen_agents.py`를 실행하면 `project/.claude/agents/`, `adapters/codex/agents/`, `adapters/gemini/agents/`, `adapters/antigravity/agents/`가 다시 써집니다. 지침, 규칙, 스킬은 아래 절에서 설명합니다. 생성 파일은 손으로 고치지 않습니다. 생성 파일이 스크립트 출력과 다르면 CI가 실패합니다.
 
 [docs/design/tool-neutral-layout.md](../design/tool-neutral-layout.md)에 목표 트리, 도구별 설치 위치, 단계 순서, 각 선택의 근거가 된 도구 사실과 아직 검증하지 않은 항목이 있습니다.
 

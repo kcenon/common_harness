@@ -660,6 +660,8 @@ if [ -n "${UNINSTALL_TOOL:-}" ]; then
     source "$BACKUP_DIR/scripts/lib/codex-target.sh"
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/lib/gemini-target.sh"
+    # shellcheck disable=SC1091
+    source "$BACKUP_DIR/scripts/lib/antigravity-target.sh"
     if install_tools_has "$_uninstall_list" claude; then
         uninstall_claude_global || error "Claude Code uninstall failed. See the message above."
     fi
@@ -668,6 +670,9 @@ if [ -n "${UNINSTALL_TOOL:-}" ]; then
     fi
     if install_tools_has "$_uninstall_list" gemini; then
         uninstall_gemini_target || error "Gemini CLI uninstall failed. See the message above."
+    fi
+    if install_tools_has "$_uninstall_list" antigravity; then
+        uninstall_antigravity_target || error "Antigravity CLI uninstall failed. See the message above."
     fi
     echo ""
     success "Uninstalled: $_uninstall_list. ~/.agents/ was left in place."
@@ -678,7 +683,7 @@ resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "
     || error "$(resolve_install_tools "${_ARG_TOOLS:-${INSTALL_TOOLS:-}}" "${INSTALL_CODEX:-}" "${INSTALL_TYPE:-}" 2>&1 >/dev/null)"
 unset _ARG_TOOLS
 if [ "$INSTALL_TOOLS_SOURCE" = "detected" ]; then
-    info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini)"
+    info "Tools: $INSTALL_TOOLS (found on this machine; choose with --tools claude,codex,gemini,antigravity)"
 else
     info "Tools: $INSTALL_TOOLS"
 fi
@@ -691,11 +696,15 @@ if install_tools_has "$INSTALL_TOOLS" gemini; then
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/lib/gemini-target.sh"
 fi
+if install_tools_has "$INSTALL_TOOLS" antigravity; then
+    # shellcheck disable=SC1091
+    source "$BACKUP_DIR/scripts/lib/antigravity-target.sh"
+fi
 
 if ! install_tools_has "$INSTALL_TOOLS" claude; then
-    # Non-Claude tools only (codex and/or gemini): the shared tree and each
-    # selected adapter. Nothing under ~/.claude is written, and the Claude Code
-    # CLI check and the language prompts do not run.
+    # Non-Claude tools only (codex, gemini and/or antigravity): the shared tree
+    # and each selected adapter. Nothing under ~/.claude is written, and the
+    # Claude Code CLI check and the language prompts do not run.
     # shellcheck disable=SC1091
     source "$BACKUP_DIR/scripts/install-manifest.sh"
     [ -n "${CONTENT_LANGUAGE:-}" ] || CONTENT_LANGUAGE="$(read_settings_content_language "$HOME/.claude/settings.json")"
@@ -710,6 +719,9 @@ if ! install_tools_has "$INSTALL_TOOLS" claude; then
     fi
     if install_tools_has "$INSTALL_TOOLS" gemini; then
         install_gemini_target "$BACKUP_DIR" || error "Gemini target install failed. See the message above."
+    fi
+    if install_tools_has "$INSTALL_TOOLS" antigravity; then
+        install_antigravity_target "$BACKUP_DIR" || error "Antigravity target install failed. See the message above."
     fi
     echo ""
     success "Target(s) installed ($INSTALL_TOOLS). Check with: ./scripts/verify.sh --tools $INSTALL_TOOLS"
@@ -1210,6 +1222,25 @@ if install_tools_has "$INSTALL_TOOLS" gemini; then
     install_gemini_target "$BACKUP_DIR" || error "Gemini target install failed. See the message above."
 fi
 
+# Antigravity CLI adapter (#1147), when the tool selection names it.
+if install_tools_has "$INSTALL_TOOLS" antigravity; then
+    echo ""
+    echo "======================================================"
+    info "Antigravity CLI adapter ($(antigravity_target_home))"
+    echo "======================================================"
+    if ! type manifest_copy_file >/dev/null 2>&1; then
+        # shellcheck disable=SC1091
+        source "$BACKUP_DIR/scripts/install-manifest.sh"
+    fi
+    if [ "$SHARED_TREE_INSTALLED" != "1" ]; then
+        # shellcheck disable=SC1091
+        source "$BACKUP_DIR/scripts/lib/shared-instructions.sh"
+        install_shared_instructions "$BACKUP_DIR" || error "~/.agents could not be installed."
+        SHARED_TREE_INSTALLED=1
+    fi
+    install_antigravity_target "$BACKUP_DIR" || error "Antigravity target install failed. See the message above."
+fi
+
 # 설치 완료 요약
 echo ""
 echo "======================================================"
@@ -1272,6 +1303,12 @@ if install_tools_has "$INSTALL_TOOLS" gemini; then
     echo "    - $(gemini_target_home)/ (agents/, settings.json, GEMINI.md)"
 fi
 
+if install_tools_has "$INSTALL_TOOLS" antigravity; then
+    echo "  📂 Antigravity CLI:"
+    echo "    - ~/.agents/ (shared tree)"
+    echo "    - $(antigravity_target_home)/ (agents/, AGENTS.md)"
+fi
+
 echo ""
 echo "======================================================"
 info "다음 단계"
@@ -1281,7 +1318,7 @@ echo "1. ⚙️  Git identity 확인:"
 echo "     grep -E \"^(name|email):\" ~/.claude/git-identity.md"
 echo "     # placeholder가 남으면 vi ~/.claude/git-identity.md"
 echo ""
-echo "2. 🔄 설치한 AI CLI 도구 재시작 (Claude Code / Codex CLI / Gemini CLI):"
+echo "2. 🔄 설치한 AI CLI 도구 재시작 (Claude Code / Codex CLI / Gemini CLI / Antigravity CLI):"
 echo "     새 터미널을 열거나 현재 세션 종료 후 재시작"
 echo ""
 echo "3. ✅ 설치 상태 검증:"

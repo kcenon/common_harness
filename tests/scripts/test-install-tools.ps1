@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $pwshPath = (Get-Process -Id $PID).Path
 $sep = [System.IO.Path]::PathSeparator
 $saved = @{}
-foreach ($name in 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'GEMINI_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL') {
+foreach ($name in 'HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL', 'AGENT_LANGUAGE', 'CONTENT_LANGUAGE', 'CREATE_LOCAL') {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
@@ -91,10 +91,10 @@ try {
     New-FakeCommand $claudeBin 'npm'
     New-FakeCommand $codexBin 'codex'
     $sysPath = @($saved['PATH'] -split [regex]::Escape([string]$sep) | Where-Object {
-        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude', 'gemini' })
+        $_ -and -not (Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'codex', 'claude', 'gemini', 'agy' })
     }) -join $sep
     $env:PATH = "$claudeBin$sep$sysPath"
-    foreach ($name in 'CODEX_HOME', 'GEMINI_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL') {
+    foreach ($name in 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_HOME', 'INSTALL_CODEX', 'INSTALL_TOOLS', 'UNINSTALL_TOOL') {
         Remove-Item "Env:$name" -ErrorAction SilentlyContinue
     }
     $env:AGENT_LANGUAGE = 'english'
@@ -106,6 +106,7 @@ try {
     # Defect: a list in another order or case installs the adapters in another
     # order, or twice; a misspelt tool installs nothing and says nothing.
     $null = Check ((ConvertTo-InstallToolList ' Codex,claude,codex') -ceq 'claude,codex') 'a list in any order and case comes out claude,codex, each once'
+    $null = Check ((ConvertTo-InstallToolList 'AGY, codex') -ceq 'codex,antigravity') 'agy alias normalizes to antigravity in canonical order'
     $refused = $false
     try { $null = ConvertTo-InstallToolList 'claude,unknown-tool' } catch { $refused = $true }
     $null = Check $refused 'an unknown tool is refused'
