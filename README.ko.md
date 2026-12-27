@@ -1,6 +1,6 @@
 # Common Harness: 범용 에이전트 설정
 
-Status: active · Release: [v1.18.0](https://github.com/kcenon/common_harness/releases/tag/v1.18.0) · [English](README.md)
+Status: active · Release: [v1.19.0](https://github.com/kcenon/common_harness/releases/tag/v1.19.0) · [English](README.md)
 
 <p align="center">
   <a href="https://github.com/kcenon/common_harness/actions/workflows/validate-skills.yml"><img src="https://github.com/kcenon/common_harness/actions/workflows/validate-skills.yml/badge.svg" alt="CI"></a>
@@ -68,7 +68,7 @@ common_harness를 설치하면 코딩 에이전트에 다음 기능이 적용됩
 
 ## 설치
 
-bootstrap은 고정해 둔 릴리스 태그를 클론하고, Claude Code CLI를 확인한 뒤, 글로벌 설정을 `~/.claude/`에 배포합니다. 선택하면 프로젝트 설정도 배포합니다. Codex CLI를 찾으면(또는 `--tools codex`를 주면) Codex 어댑터도 `~/.codex/`에 설치합니다.
+bootstrap은 고정해 둔 릴리스 태그를 클론하고, Claude Code CLI를 확인한 뒤, 글로벌 설정을 `~/.claude/`에 배포합니다. 선택하면 프로젝트 설정도 배포합니다. Codex CLI, Gemini CLI, Antigravity CLI(`agy`)를 찾거나 `--tools`로 지정하면 `~/.agents/`와 함께 해당 어댑터도 설치합니다.
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/kcenon/common_harness/main/bootstrap.sh | bash
@@ -88,7 +88,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # 행동 가드레일
 
 비대화형 설치, 비공개 포크, Git clone, Windows 참고 사항, Enterprise 설정, `CLAUDE.local.md`, 환경 변수는 [설치 안내](docs/guides/INSTALLATION.ko.md)에 있습니다.
 
-클론에서 `./scripts/install.sh --tools codex`를 실행하면 공유 트리를 `~/.agents/`에 설치하고 Codex CLI 설정(에이전트 역할, `AGENTS.md`, `config.toml` 템플릿, 네이티브 `rules/default.rules`)을 `~/.codex/`에 구성합니다(`--tools claude,codex`는 두 도구 모두 설치). `--tools`를 주지 않으면 `PATH`나 기존 manifest에서 발견된 도구를 자동 선택합니다. [docs/guides/CODEX.md](docs/guides/CODEX.md)를 참조하세요.
+클론에서 `./scripts/install.sh --tools codex,gemini,antigravity`를 실행하면 공유 트리를 `~/.agents/`에 설치하고 비-Claude 어댑터를 구성합니다(`--tools claude,codex,gemini,antigravity`로 모든 도구를 설치할 수 있으며 `agy`는 `antigravity`의 별칭입니다). `--tools`를 주지 않으면 `PATH`나 기존 manifest에서 발견된 도구를 자동 선택합니다. [docs/guides/CODEX.md](docs/guides/CODEX.md), [docs/guides/GEMINI.md](docs/guides/GEMINI.md), [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md)를 참조하세요.
 
 ---
 

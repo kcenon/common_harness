@@ -14,35 +14,35 @@ chosen tool on top of it:
 | Shared tree: `instructions.md`, `rules/`, `skills/` | `~/.agents/` | every tool selection |
 | Claude Code adapter | `~/.claude/` (and a project's `.claude/`) | `claude` |
 | Codex CLI adapter | `$CODEX_HOME`, default `~/.codex/` | `codex` |
+| Gemini CLI adapter | `$GEMINI_HOME`, default `~/.gemini/` | `gemini` |
+| Antigravity CLI (`agy`) adapter | `$ANTIGRAVITY_HOME`, default `~/.gemini/config/` | `antigravity` (alias `agy`) |
 
 | Entry point | Choose the tools | Remove one tool |
 |-------------|------------------|-----------------|
-| `scripts/install.sh` | `--tools claude,codex` or `INSTALL_TOOLS=claude,codex` | `--uninstall <tool>` or `UNINSTALL_TOOL=<tool>` |
-| `scripts/install.ps1` | `-Tools claude,codex` or `$env:INSTALL_TOOLS` | `-Uninstall <tool>` or `$env:UNINSTALL_TOOL` |
-| `bootstrap.sh` | `--tools claude,codex` or `INSTALL_TOOLS` | (use `scripts/install.sh` in the clone) |
+| `scripts/install.sh` | `--tools claude,codex,gemini,antigravity` or `INSTALL_TOOLS=...` | `--uninstall <tool>` or `UNINSTALL_TOOL=<tool>` |
+| `scripts/install.ps1` | `-Tools claude,codex,gemini,antigravity` or `$env:INSTALL_TOOLS` | `-Uninstall <tool>` or `$env:UNINSTALL_TOOL` |
+| `bootstrap.sh` | `--tools claude,codex,gemini,antigravity` or `INSTALL_TOOLS` | (use `scripts/install.sh` in the clone) |
 | `bootstrap.ps1` | `$env:INSTALL_TOOLS` | (use `scripts/install.ps1` in the clone) |
 
 There is no prompt for it. Without a selection the installers take the tools
-found on the machine: a tool counts when its command (`claude`, `codex`) is on
-`PATH` or when this repository installed it before (its install manifest
-exists). When none is found the selection is `claude`, which is what an
-install did before. On a machine with Codex CLI on `PATH` an unattended install
-without a selection therefore now installs the Codex adapter too; pass
-`--tools claude` to keep the old result.
+found on the machine: a tool counts when its command (`claude`, `codex`,
+`gemini`, `agy`) is on `PATH` or when this repository installed it before (its
+install manifest exists). When none is found the selection is `claude`, which
+is what an install did before. On a machine with Codex CLI, Gemini CLI, or
+Antigravity CLI on `PATH` an unattended install without a selection therefore
+also installs those adapters; pass `--tools claude` to keep the old result.
 
 Further rules:
 
 - The legacy names stay: `--codex` and `INSTALL_CODEX=y` mean `claude,codex`,
   `--codex-only` and `INSTALL_CODEX=only` mean `codex`, `INSTALL_CODEX=n` means
-  `claude`. `--tools` and `INSTALL_TOOLS` win over them.
+  `claude`. `--tools` and `INSTALL_TOOLS` win over them. `agy` is an alias for
+  `antigravity` across `--tools`, `INSTALL_TOOLS`, `--uninstall`, and `verify`.
 - `install.sh` and `bootstrap.sh`: an install type given with `--type` or
   `INSTALL_TYPE` adds `claude` to a detected selection, because the install
   type is a Claude Code choice. `install.ps1` asks for the install type only
   when `claude` is selected.
-- The Codex hook entry needs `jq` on POSIX. A detected Codex without `jq` is
-  skipped with a warning; an explicit one stops the run before anything is
-  written.
-- With `codex` alone nothing under `~/.claude` is written and the Claude Code
+- With non-Claude tools alone nothing under `~/.claude` is written and the Claude Code
   CLI check and the language prompts do not run. The shared tree is rendered
   for `CONTENT_LANGUAGE`, else the policy an earlier Claude Code install
   recorded in `~/.claude/settings.json`, else `english`, so that a Codex run
@@ -69,6 +69,8 @@ install manifest and leaves `~/.agents/` and the other tool's files in place:
   manifest is deleted when it tracks nothing more. Directories left empty are
   removed, the tool's home directory itself is not.
 - `codex`: `config.toml` and `rules/default.rules` stay when edited or user-owned; only unedited tracked files are removed. A user `hooks.json` is never removed, and if it still references legacy `pre-tool-use.(sh|ps1)`, the uninstaller warns so you can remove the stale entry manually.
+- `gemini`: user-owned or auto-merged `settings.json` and edited `GEMINI.md` stay untouched.
+- `antigravity` (`agy`): removes tracked files under `$ANTIGRAVITY_HOME` and `.install-manifest-agy.json`; edited `AGENTS.md`, `hooks.json`, `config.json`, `mcp_config.json`, plugins, and Gemini CLI files in `~/.gemini/` stay untouched.
 - `claude`: the global install under `~/.claude`. `settings.json` has no
   manifest key and registers the hooks just removed, so it is moved to
   `settings.json.uninstalled`; copy back any key of your own. Files the
@@ -122,8 +124,8 @@ The run:
    `--yes` and without a terminal it stops before any change and says why.
 3. Copies each file it will remove, and `settings.json`, to the backup
    directory: by default `~/.agents/backups/clean-install-<timestamp>/`, with
-   `claude/`, `codex/` and `agents/` below it, each file under its path
-   relative to `~/.claude`, the Codex home or `~/.agents`. If one copy fails,
+   `claude/`, `codex/`, `gemini/`, `antigravity/`, and `agents/` below it, each
+   file under its path relative to the target's root. If one copy fails,
    nothing is removed.
 4. Removes, for each target cleaned: every file its manifest tracks, edited
    or not, and the manifest; when the target is installed again, every file
@@ -138,7 +140,8 @@ The run:
    with the status of `verify`.
 
 The paths the installer writes come from the installer itself: the script
-runs it once with install type 1 into a scratch `HOME` and `CODEX_HOME` under
+runs it once with install type 1 into a scratch `HOME` (with `CODEX_HOME`,
+`GEMINI_HOME`, and `ANTIGRAVITY_HOME` pointed inside the scratch home) under
 the temp directory and takes the keys of the manifests it writes there, so the
 list cannot drift from the installer. That run gets a stub `claude` command,
 no npm packages and no memory sync, so it downloads nothing and writes nothing
@@ -161,10 +164,11 @@ holds only the template. When Claude Code is cleaned but not installed again
 removed whatever the options, because it registers the hooks just removed;
 `--uninstall claude` moves it aside for the same reason.
 
-Codex CLI: `config.toml` and `hooks.json` are written new, so the hook trust
-records Codex kept in `config.toml` are gone. Start `codex`, open `/hooks` and
-trust the `PreToolUse` hook again, or the guards do not run. Copy any other
-key of yours back from `codex/config.toml` in the backup.
+Codex CLI: `config.toml` and `rules/default.rules` are rebuilt cleanly from the
+templates (`config.toml` is backed up under `codex/config.toml` so any keys of
+yours can be copied back). Antigravity CLI user files under `$ANTIGRAVITY_HOME`
+(`hooks.json`, `config.json`, `mcp_config.json`, `plugins/`) are outside the
+tracked path set and remain untouched.
 
 There is no restore command. The backup is a plain copy; to put a file back,
 copy it to the same path:
@@ -187,6 +191,8 @@ Locations:
   file it kept because it was edited (`~/.agents: kept N locally edited
   file(s)`), and `verify` reports it as `DIFF`.
 - Codex CLI adapter: `$CODEX_HOME/.install-manifest.json`
+- Gemini CLI adapter: `$GEMINI_HOME/.install-manifest.json`
+- Antigravity CLI (`agy`) adapter: `$ANTIGRAVITY_HOME/.install-manifest-agy.json` (separate filename avoids colliding when `$GEMINI_HOME` is `~/.gemini` and `$ANTIGRAVITY_HOME` is `~/.gemini/config`)
 - Global install tree: `~/.claude/.install-manifest.json`
 - Project install tree: `<project>/.claude/.install-manifest.json`
 - Enterprise install tree: `<enterprise-dir>/.install-manifest.json`, where

@@ -88,7 +88,7 @@ Select installation type:
 Selection (1-4) [default: 1]: 1
 ```
 
-**Choosing the tools:** `./scripts/install.sh --tools claude,codex` (Windows: `.\scripts\install.ps1 -Tools claude,codex`) installs the shared tree in `~/.agents/` once and an adapter for each tool: Claude Code in `~/.claude/`, Codex CLI in `~/.codex/`. Without `--tools` the installer takes the tools it finds (the `claude`, `codex`, or `gemini` command on `PATH`, or an earlier install), so a machine with Codex CLI gets the Codex adapter too; `--tools claude` keeps a Claude Code-only install. `--tools codex` leaves `~/.claude` alone. `./scripts/install.sh --uninstall codex` removes one tool and keeps `~/.agents/` and the other tool. See [docs/guides/CODEX.md](docs/guides/CODEX.md) and [docs/install.md](docs/install.md#tool-selection).
+**Choosing the tools:** `./scripts/install.sh --tools claude,codex,gemini,antigravity` (Windows: `.\scripts\install.ps1 -Tools claude,codex,gemini,antigravity`; `agy` is an alias for `antigravity`) installs the shared tree in `~/.agents/` once and an adapter for each tool (`~/.claude/`, `~/.codex/`, `~/.gemini/`, and `~/.gemini/config/`). Without `--tools` the installer takes the tools it finds (`claude`, `codex`, `gemini`, or `agy` on `PATH`, or an earlier install); `--tools claude` keeps a Claude Code-only install, and selecting only non-Claude tools leaves `~/.claude` untouched. `./scripts/install.sh --uninstall <tool>` removes one tool and keeps `~/.agents/` and the other tools. See [docs/guides/CODEX.md](docs/guides/CODEX.md), [docs/guides/GEMINI.md](docs/guides/GEMINI.md), [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md), and [docs/install.md](docs/install.md#tool-selection).
 
 ### Step 3: Verify Git Identity (30 seconds)
 

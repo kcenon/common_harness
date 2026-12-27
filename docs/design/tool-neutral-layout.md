@@ -31,6 +31,7 @@ adapters/
   claude/                 settings templates, Claude-only skills, rules, and lifecycle hooks (`prune-permission-rules`)
   codex/                  config templates, native command rules (`default.rules`), agent conversion
   gemini/                 agent conversion (`adapters/gemini/agents/`)
+  antigravity/            subagent conversion (`adapters/antigravity/agents/<name>/agent.md`)
 tools/                    build and generation scripts (`gen_agents.py`, `gen_rules.py`, `gen_skills.py`)
 ```
 
@@ -47,17 +48,17 @@ The existing paths (`global/`, `project/`, `plugin/`) keep working until the sta
 
 ## Installed Locations
 
-| Artifact | Shared location | Claude Code | Codex |
-|---|---|---|---|
-| Global instructions | `~/.agents/instructions.md` | imported by `~/.claude/CLAUDE.md` | copied into `~/.codex/AGENTS.md` |
-| Project instructions | `AGENTS.md` in the repository | `CLAUDE.md` imports `@AGENTS.md` | read directly |
-| Skills | `~/.agents/skills/` | copied to `~/.claude/skills/` | read directly |
-| On-demand rules | `~/.agents/rules/` | named by path; also installed to `.claude/rules/` with `paths:` | named by path |
-| Native command rules | none | `permissions.deny` (`settings*.json`) | `rules/default.rules` (`forbidden` prefixes) |
-| Agent definitions | none | generated Markdown | generated TOML |
-| Permissions, approvals, model | none | per tool | per tool |
+| Artifact | Shared location | Claude Code | Codex | Gemini / Antigravity (`agy`) |
+|---|---|---|---|---|
+| Global instructions | `~/.agents/instructions.md` | imported by `~/.claude/CLAUDE.md` | copied into `~/.codex/AGENTS.md` | `~/.gemini/GEMINI.md` (Gemini) / `~/.gemini/config/AGENTS.md` (`agy`) |
+| Project instructions | `AGENTS.md` in the repository | `CLAUDE.md` imports `@AGENTS.md` | read directly | `AGENTS.md` (`context.fileName` for Gemini; direct for `agy`) |
+| Skills | `~/.agents/skills/` | copied to `~/.claude/skills/` | read directly | read directly |
+| On-demand rules | `~/.agents/rules/` | named by path; also installed to `.claude/rules/` with `paths:` | named by path | named by path |
+| Native command rules | none | `permissions.deny` (`settings*.json`) | `rules/default.rules` (`forbidden` prefixes) | tool sandbox / approval prompts (`commandExecutionPolicy: off` on `agy` read-only subagents) |
+| Agent definitions | none | generated Markdown | generated TOML | generated Markdown (`~/.gemini/agents/*.md` / `~/.gemini/config/agents/<name>/agent.md`) |
+| Permissions, approvals, model | none | per tool | per tool | per tool |
 
-Install-time namespaces stay apart: Claude Code files go to `~/.claude` and `.claude`, Codex files to `~/.codex` and `.codex`, shared files to `~/.agents` and `.agents`.
+Install-time namespaces stay apart: Claude Code files go to `~/.claude` and `.claude`, Codex files to `~/.codex` and `.codex`, Gemini CLI files to `~/.gemini`, Antigravity CLI (`agy`) files to `~/.gemini/config` (with `.install-manifest-agy.json`), and shared files to `~/.agents` and `.agents`.
 
 ## Stage Order
 

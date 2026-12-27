@@ -1,6 +1,6 @@
 # Common Harness: General-Purpose Agent Configuration
 
-Status: active · Release: [v1.18.0](https://github.com/kcenon/common_harness/releases/tag/v1.18.0) · [Korean](README.ko.md)
+Status: active · Release: [v1.19.0](https://github.com/kcenon/common_harness/releases/tag/v1.19.0) · [Korean](README.ko.md)
 
 <p align="center">
   <a href="https://github.com/kcenon/common_harness/actions/workflows/validate-skills.yml"><img src="https://github.com/kcenon/common_harness/actions/workflows/validate-skills.yml/badge.svg" alt="CI"></a>
@@ -68,7 +68,7 @@ Install common_harness and your coding agent gains these capabilities. Claude Co
 
 ## Installation
 
-bootstrap clones the release tag it pins, checks for the Claude Code CLI, and deploys the global layer to `~/.claude/` and, if you choose, a project layer. When it finds Codex CLI (or is given `--tools codex`), it also installs the Codex adapter in `~/.codex/`.
+bootstrap clones the release tag it pins, checks for the Claude Code CLI, and deploys the global layer to `~/.claude/` and, if you choose, a project layer. When it detects Codex CLI, Gemini CLI, or Antigravity CLI (or is given `--tools codex,gemini,antigravity`), it installs those adapters alongside `~/.agents/`.
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/kcenon/common_harness/main/bootstrap.sh | bash
@@ -88,7 +88,7 @@ claude plugin install common-harness-lite@kcenon-plugins   # behavioral guardrai
 
 Non-interactive installs, private forks, Git clone, Windows notes, enterprise settings, `CLAUDE.local.md`, and environment variables are covered in the [Installation Guide](docs/guides/INSTALLATION.md).
 
-From a clone, `./scripts/install.sh --tools codex` installs the shared tree in `~/.agents/` and configures Codex CLI under `~/.codex/` (agent roles, `AGENTS.md`, `config.toml` template, and native `rules/default.rules`; `--tools claude,codex` installs both tools). Without `--tools` the installer detects the tools available on `PATH` or via prior manifests. See [docs/guides/CODEX.md](docs/guides/CODEX.md).
+From a clone, `./scripts/install.sh --tools codex,gemini,antigravity` installs the shared tree in `~/.agents/` and configures non-Claude adapters (`--tools claude,codex,gemini,antigravity` installs every supported tool; `agy` works as an alias for `antigravity`). Without `--tools` the installer detects tools available on `PATH` or via prior manifests. See [docs/guides/CODEX.md](docs/guides/CODEX.md), [docs/guides/GEMINI.md](docs/guides/GEMINI.md), and [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md).
 
 ---
 
