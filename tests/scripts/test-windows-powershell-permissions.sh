@@ -156,12 +156,12 @@ dead_write_deny = sorted(entry for entry in deny if entry.startswith("Write("))
 if dead_write_deny:
     errors.append("ineffective Write() deny entries present: " + ", ".join(dead_write_deny))
 
-if perms.get("defaultMode") != "default":
-    errors.append("permissions.defaultMode must remain default")
+if perms.get("defaultMode") != "auto":
+    errors.append("permissions.defaultMode must remain auto")
 if perms.get("disableBypassPermissionsMode") != "disable":
     errors.append("disableBypassPermissionsMode must remain disable")
-if perms.get("disableAutoMode") != "disable":
-    errors.append("disableAutoMode must remain disable")
+if "disableAutoMode" in perms:
+    errors.append("disableAutoMode must stay absent: it turns off the default auto mode")
 
 if errors:
     print("FAIL: Windows PowerShell permissions policy drift")

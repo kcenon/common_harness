@@ -19,9 +19,8 @@
   "enableAllProjectMcpServers": false,
   "enabledMcpjsonServers": [],
   "permissions": {
-    "defaultMode": "default",
+    "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable",
-    "disableAutoMode": "disable",
     "allow": [
       "Bash(git add:*)",
       "Bash(git status:*)",
