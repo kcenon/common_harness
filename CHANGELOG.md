@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- **Auto mode is the default permission mode in Claude Code**: `global/settings.json` and `global/settings.windows.json` ship `permissions.defaultMode: "auto"` and no longer set `disableAutoMode`, which reverses the auto mode part of `#674`. `project/.claude/settings.json` no longer sets `defaultMode`, so it does not override the user setting. The auto mode classifier judges a command outside the sandbox instead of a prompt for each one. `permissions.deny`, `disableBypassPermissionsMode` and the sandbox settings are unchanged. A reinstall replaces the `permissions` block, so existing installs get the new mode; to keep a prompt for each command, set `permissions.defaultMode` back to `"default"` after the install.
+
 ## 1.19.0 - 2026-12-27
 
 Tracks: `suite` 1.19.0, `hooks` 4.0.0 (`core/guards/` and client-side command
