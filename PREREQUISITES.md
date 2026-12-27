@@ -29,9 +29,11 @@ done
 | Tool | Min version | Used by |
 |------|------------:|---------|
 | `pwsh` (PowerShell) | 7.0+ | Windows hook scripts (`adapters/claude/hooks/*.ps1`); not needed on macOS/Linux unless you maintain the `.ps1` counterparts |
-| `python3` | 3.8+ | Gemini CLI target (`scripts/lib/gemini-target.sh`), installer `.full-suite-active` probe writer, `tests/scripts/*.py`, `scripts/spec_lint.py` |
+| `python3` | 3.8+ | Gemini/Antigravity target installers (`scripts/lib/{gemini,antigravity}-target.sh`), manifest helpers, `.full-suite-active` probe writer, `tests/scripts/*.py`, `scripts/spec_lint.py` |
 | `shellcheck` | 0.7+ | Optional lint for `adapters/claude/hooks/*.sh`; required only if running `validate-hooks.yml` locally |
 | `codex` (Codex CLI) | — | The Codex target (`scripts/install.sh --tools codex`); a `codex` found on the machine gets it by default |
+| `gemini` (Gemini CLI) | — | The Gemini target (`scripts/install.sh --tools gemini`); a `gemini` found on the machine gets it by default |
+| `agy` (Antigravity CLI) | — | The Antigravity target (`scripts/install.sh --tools antigravity` or `--tools agy`); an `agy` found on the machine gets it by default |
 
 ## Auto-installed by bootstrap
 

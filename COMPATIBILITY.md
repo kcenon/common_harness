@@ -247,4 +247,11 @@ What the templates and rules rely on (checked against `codex-cli 0.172.0` on mac
 
 ---
 
-*Last updated: 2026-12-27 | common_harness (`hooks` v4.0.0 / `settings-schema` 2.0.0)*
+## Gemini CLI & Antigravity CLI (`agy`)
+
+- **Gemini CLI (`--tools gemini`, [docs/guides/GEMINI.md](docs/guides/GEMINI.md))**: Distributes the nine agent definitions (`adapters/gemini/agents/*.md`), rendered shared global instructions (`~/.gemini/GEMINI.md`), and non-destructive `context.fileName` auto-merge into `~/.gemini/settings.json` (while stripping legacy `common-harness-guards` `BeforeTool` hooks retired in `#1146`).
+- **Antigravity CLI (`--tools antigravity` or `--tools agy`, [docs/guides/ANTIGRAVITY.md](docs/guides/ANTIGRAVITY.md))**: Tested with `agy 1.6.4` on macOS. Distributes rendered shared global instructions (`~/.gemini/config/AGENTS.md`) and the nine dedicated subagent definitions (`~/.gemini/config/agents/<name>/agent.md` with `mainAgent: false`, `subagent: true`, explicit `tools:` allowlist including `send_message`, and `commandExecutionPolicy: off` for read-only roles) tracked by `.install-manifest-agy.json` so `hooks.json`, `config.json`, and sibling Gemini CLI files under `~/.gemini/` remain untouched.
+
+---
+
+*Last updated: 2026-12-27 | common_harness v1.19.0 (`hooks` v4.0.0 / `settings-schema` 2.0.0)*
